@@ -1,0 +1,9 @@
+[package]
+name = "again"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clearscreen = "4.0.2"
+colored = "3.0.0"
+console = "0.16.0"
