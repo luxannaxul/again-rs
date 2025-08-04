@@ -1,4 +1,4 @@
-use crate::game::{Color, DiceRoll, Field, Game};
+use crate::game::{Color, DiceRoll, Field, Game, Position};
 use colored::Colorize;
 use console::Term;
 
@@ -40,7 +40,58 @@ impl RGB {
     }
 }
 
-pub fn get_all_dice_combinations(term: &Term) -> Vec<DiceRoll> {
+pub enum Action {
+    Exit,
+    NextMove,
+    CloseColumns,
+    CloseColors,
+}
+
+pub fn menu(term: &Term) -> Action {
+    let exit: String = "0".to_string();
+    let next_move: String = "1".to_string();
+    let close_columns: String = "2".to_string();
+    let close_colors: String = "3".to_string();
+    loop {
+        println_rgb("0 => Exit", &RGB::light_lilac());
+        println_rgb("1 => Next Move", &&RGB::light_green());
+        println_rgb("2 => Close Columns", &&RGB::light_blue());
+        println_rgb("3 => Close Colors", &&RGB::light_blue());
+        let input = Term::read_line(&term).unwrap();
+        term.clear_last_lines(5).unwrap();
+        if input == exit {
+            return Action::Exit;
+        }
+        if input == exit {
+            return Action::Exit;
+        }
+        if input == next_move {
+            return Action::NextMove;
+        }
+        if input == close_columns {
+            return Action::CloseColumns;
+        }
+        if input == close_colors {
+            return Action::CloseColors;
+        }
+    }
+}
+
+pub fn get_usable_dices(all_dices: Vec<DiceRoll>, game: &Game) -> Vec<DiceRoll> {
+    let reachable_positions = &Position::get_reachable_positions(game);
+    let usable_dices = all_dices.into_iter().fold(Vec::new(), |mut acc, dice| {
+        if dice.is_valid(game, reachable_positions) {
+            acc.push(dice);
+        }
+        acc
+    });
+    if usable_dices.len() == 0 {
+        println_rgb("You can't make any move", &RGB::light_lilac());
+    }
+    usable_dices
+}
+
+pub fn get_dices(term: &Term) -> Vec<DiceRoll> {
     let colors = get_colors(term);
     print_colors(colors);
     let numbers = get_numbers(term);
@@ -56,10 +107,8 @@ pub fn get_all_dice_combinations(term: &Term) -> Vec<DiceRoll> {
                     .fold(acc, |mut acc, (number_as_index, exists)| {
                         if *exists {
                             acc.push(DiceRoll::from_indices(color_as_index, number_as_index));
-                            acc
-                        } else {
-                            acc
                         }
+                        acc
                     })
             } else {
                 acc
@@ -67,10 +116,17 @@ pub fn get_all_dice_combinations(term: &Term) -> Vec<DiceRoll> {
         })
 }
 
-fn get_numbers(term: &Term) -> [bool; 6] {
-    println_rgb("1..=5, ? = any", &RGB::cyan());
+pub fn is_correct(term: &Term) -> bool {
+    println_rgb("confirm with c..", &RGB::cyan());
     let input = Term::read_line(&term).unwrap();
-    Term::clear_last_lines(&term, 2).unwrap();
+    term.clear_last_lines(2).unwrap();
+    input == "c"
+}
+
+fn get_numbers(term: &Term) -> [bool; 6] {
+    println_rgb("1..=5, ?..", &RGB::cyan());
+    let input = Term::read_line(&term).unwrap();
+    term.clear_last_lines(2).unwrap();
     [
         input.contains("1"),
         input.contains("2"),
@@ -87,19 +143,19 @@ fn get_colors(term: &Term) -> [bool; 6] {
     print_rgb("b = blue, ", &RGB::blue());
     print_rgb("r = red, ", &RGB::red());
     print_rgb("o = orange, ", &RGB::orange());
-    print_rgb("x ", &RGB::red());
-    print_rgb("= ", &&RGB::orange());
-    print_rgb("r", &RGB::yellow());
-    print_rgb("a", &RGB::green());
-    print_rgb("i", &&RGB::light_green());
+    print_rgb("x ", &RGB::pink());
+    print_rgb("= ", &&RGB::light_lilac());
+    print_rgb("r", &RGB::lilac());
+    print_rgb("a", &RGB::blue());
+    print_rgb("i", &&RGB::light_blue());
     print_rgb("n", &RGB::cyan());
-    print_rgb("b", &RGB::light_blue());
-    print_rgb("o", &RGB::blue());
-    print_rgb("w", &RGB::lilac());
-    print_rgb(".", &RGB::light_lilac());
-    println_rgb(".", &RGB::pink());
+    print_rgb("b", &RGB::light_green());
+    print_rgb("o", &RGB::green());
+    print_rgb("w", &RGB::yellow());
+    print_rgb(".", &RGB::orange());
+    println_rgb(".", &RGB::red());
     let input = Term::read_line(&term).unwrap();
-    Term::clear_last_lines(&term, 2).unwrap();
+    term.clear_last_lines(2).unwrap();
     [
         input.contains("g"),
         input.contains("y"),
@@ -113,21 +169,20 @@ fn get_colors(term: &Term) -> [bool; 6] {
 fn print_numbers(numbers: [bool; 6]) {
     let color = &RGB::cyan();
     if numbers[0] {
-        print_rgb("⚀ ", color);
+        print_rgb("1 ", color);
     }
     if numbers[1] {
-        print_rgb("⚁ ", color);
+        print_rgb("2 ", color);
     }
     if numbers[2] {
-        print_rgb("⚂ ", color);
+        print_rgb("3 ", color);
     }
     if numbers[3] {
-        print_rgb("⚃ ", color);
+        print_rgb("4 ", color);
     }
     if numbers[4] {
-        print_rgb("⚄ ", color);
+        print_rgb("5 ", color);
     }
-    // ⚅
     if numbers[5] {
         print_rgb("?", color);
     }
@@ -154,12 +209,12 @@ fn print_colors(colors: [bool; 6]) {
     }
     if colors[5] {
         print_rgb("r", &RGB::red());
-        print_rgb("a", &RGB::orange());
-        print_rgb("i", &RGB::yellow());
-        print_rgb("n", &RGB::green());
+        print_rgb("a", &&RGB::orange());
+        print_rgb("i", &&RGB::yellow());
+        print_rgb("n", &&RGB::green());
         print_rgb("b", &RGB::cyan());
         print_rgb("o", &RGB::blue());
-        print_rgb("w", &RGB::pink());
+        print_rgb("w", &RGB::light_lilac());
     }
     if colors.contains(&true) {
         println!();

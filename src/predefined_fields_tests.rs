@@ -1,8 +1,8 @@
-use crate::{Color, game::Field, predefined_fields::RAINBOW_FIELD};
+use crate::{Color, game::Field, predefined_fields::rainbow_field};
 
 #[test]
 fn rainbow_field_stars() {
-    let board = RAINBOW_FIELD;
+    let board = rainbow_field();
     for x in 0..15 {
         for y in 0..7 {
             check_star(0, 2, &board, x, y);
@@ -26,7 +26,7 @@ fn rainbow_field_stars() {
 
 #[test]
 fn rainbow_field_colors() {
-    let board = RAINBOW_FIELD;
+    let board = rainbow_field();
     assert!(board[5][5].color == Color::Red);
     assert!(board[9][2].color == Color::Red);
     assert!(board[0][2].color == Color::Blue);

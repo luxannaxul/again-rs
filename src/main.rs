@@ -1,8 +1,11 @@
-use cli::{get_all_dice_combinations, print_game};
+use cli::{get_dices, get_usable_dices, menu, print_game};
 use console::Term;
 use game::Game;
 
-use crate::game::Color;
+use crate::{
+    cli::{Action, is_correct},
+    game::Color,
+};
 
 mod cli;
 mod game;
@@ -15,12 +18,32 @@ fn main() {
     play_game(&mut game);
 }
 
-fn play_game(game: &mut Game) {
+fn play_game(mut game: &mut Game) {
     let term = Term::stdout();
     while !game.is_over() {
         print_game(game);
-        let all_dice_combinations = get_all_dice_combinations(&term);
-        dbg!(all_dice_combinations);
+        match menu(&term) {
+            Action::Exit => {
+                if !is_correct(&term) {
+                    continue;
+                }
+                return;
+            }
+            Action::NextMove => next_move(&mut game, &term),
+            Action::CloseColumns => unimplemented!(),
+            Action::CloseColors => unimplemented!(),
+        }
+    }
+}
+
+fn next_move(game: &mut Game, term: &Term) {
+    let dices = get_dices(&term);
+    if !is_correct(&term) {
+        return;
+    }
+    let usable_dices = get_usable_dices(dices.clone(), game);
+    if usable_dices.len() == 0 {
+        Term::read_line(&term).unwrap();
         return;
     }
 }
