@@ -1,8 +1,8 @@
-use crate::game::{Color, DiceRoll, Field, Game, Position};
+use crate::game::{Color, DiceRoll, Field, Game, Move, Position};
 use colored::Colorize;
 use console::Term;
 
-struct RGB((u8, u8, u8));
+pub struct RGB((u8, u8, u8));
 
 impl RGB {
     fn red() -> Self {
@@ -219,11 +219,28 @@ pub fn print_game(game: &Game) {
     print_header();
     for y in 0..7 {
         for x in 0..15 {
-            print_field(game.get_field(x, y));
+            print_field(game.get_field(x, y), false);
         }
         println!();
     }
     println!();
+}
+
+pub fn show_move(mv: &Move, term: &Term) {
+    clearscreen::clear().unwrap();
+    print_header();
+    for y in 0..7 {
+        for x in 0..15 {
+            if mv.positions.contains(&Position::new_usize(x, y)) {
+                print_field(mv.game.get_field(x, y), true);
+            } else {
+                print_field(mv.game.get_field(x, y), false);
+            }
+        }
+        println!();
+    }
+    println!();
+    Term::read_line(&term).unwrap();
 }
 
 fn print_header() {
@@ -252,7 +269,7 @@ fn print_rgb(text: &str, RGB((r, g, b)): &RGB) {
     )
 }
 
-fn print_field(field: &Field) {
+fn print_field(field: &Field, highlight: bool) {
     let color = field_color_to_colored_color(field);
     let mut colored_string;
     if field.star {
@@ -266,7 +283,14 @@ fn print_field(field: &Field) {
     if field.reachable {
         colored_string = colored_string.underline();
     }
-    print!("{}", colored_string);
+    if highlight {
+        print!(
+            "{}",
+            colored_string.on_color(colored::Color::TrueColor { r: 0, g: 0, b: 0 })
+        );
+    } else {
+        print!("{}", colored_string);
+    }
 }
 
 fn field_color_to_colored_color(field: &Field) -> colored::Color {

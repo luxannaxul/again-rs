@@ -3,8 +3,8 @@ use console::Term;
 use game::Game;
 
 use crate::{
-    cli::{Action, is_correct},
-    game::Color,
+    cli::{Action, is_correct, show_move},
+    game::{Color, Move, Position},
 };
 
 mod cli;
@@ -33,7 +33,6 @@ fn play_game(mut game: &mut Game) {
             Action::CloseColumns => unimplemented!(),
             Action::CloseColors => unimplemented!(),
         }
-        return;
     }
 }
 
@@ -44,8 +43,12 @@ fn next_move(game: &mut Game, term: &Term) {
     }
     let usable_dices = get_usable_dices(dices.clone(), game);
     let usable_dices = dbg!(usable_dices);
+    Term::read_line(&term).unwrap();
     if usable_dices.len() == 0 {
+        // no usable dice roll exist
         Term::read_line(&term).unwrap();
         return;
     }
+    let pos = &vec![Position::new_usize(0, 3), Position::new_usize(0, 4)];
+    show_move(&Move::new(&game, pos), &term);
 }

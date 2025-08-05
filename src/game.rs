@@ -1,6 +1,5 @@
-use std::collections::HashSet;
-
 use crate::predefined_fields;
+use std::collections::HashSet;
 
 pub struct Game {
     state: State,
@@ -8,7 +7,6 @@ pub struct Game {
 
 struct State {
     board: Board,
-    move_num: u8,
     closed_colors: HashSet<Color>,
     closed_columns: HashSet<usize>,
     rainbows: u8,
@@ -24,6 +22,17 @@ pub struct Field {
     pub star: bool,
     pub marked: bool,
     pub reachable: bool,
+}
+
+pub struct Move<'a> {
+    pub positions: &'a Vec<Position>,
+    pub game: &'a Game,
+}
+
+impl<'a> Move<'a> {
+    pub fn new(game: &'a Game, positions: &'a Vec<Position>) -> Self {
+        Self { positions, game }
+    }
 }
 
 impl Field {
@@ -124,7 +133,7 @@ pub struct Position {
 }
 
 impl Position {
-    fn new_usize(x: usize, y: usize) -> Self {
+    pub fn new_usize(x: usize, y: usize) -> Self {
         Self {
             x: x as u8,
             y: y as u8,
@@ -194,7 +203,6 @@ impl State {
     fn new(color: Color) -> Self {
         Self {
             board: Board::new(color),
-            move_num: 0,
             rainbows: 8,
             closed_colors: HashSet::new(),
             closed_columns: HashSet::new(),
