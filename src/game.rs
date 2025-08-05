@@ -72,6 +72,9 @@ impl DiceRoll {
     pub fn is_valid(&self, game: &Game, reachable_positions: &Vec<Position>) -> bool {
         let color = self.color;
         if color == Color::Rainbow {
+            if game.state.rainbows == 0 || game.state.rainbows < 2 && self.number.is_none() {
+                return false;
+            }
             let number = self.number;
             let dices: [Self; 5] = [
                 Self::new(Color::Blue, number),
@@ -97,6 +100,9 @@ impl DiceRoll {
                     )
                 })
         } else {
+            if game.state.rainbows == 0 || game.state.rainbows < 2 && self.color == Color::Rainbow {
+                return false;
+            }
             let dices: [Self; 5] = [
                 Self::new(color, Some(1)),
                 Self::new(color, Some(2)),

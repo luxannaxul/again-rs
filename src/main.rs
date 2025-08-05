@@ -33,6 +33,7 @@ fn play_game(mut game: &mut Game) {
             Action::CloseColumns => unimplemented!(),
             Action::CloseColors => unimplemented!(),
         }
+        return;
     }
 }
 
@@ -42,6 +43,7 @@ fn next_move(game: &mut Game, term: &Term) {
         return;
     }
     let usable_dices = get_usable_dices(dices.clone(), game);
+    let usable_dices = dbg!(usable_dices);
     if usable_dices.len() == 0 {
         Term::read_line(&term).unwrap();
         return;

@@ -48,10 +48,6 @@ pub enum Action {
 }
 
 pub fn menu(term: &Term) -> Action {
-    let exit: String = "0".to_string();
-    let next_move: String = "1".to_string();
-    let close_columns: String = "2".to_string();
-    let close_colors: String = "3".to_string();
     loop {
         println_rgb("0 => Exit", &RGB::light_lilac());
         println_rgb("1 => Next Move", &&RGB::light_green());
@@ -59,19 +55,16 @@ pub fn menu(term: &Term) -> Action {
         println_rgb("3 => Close Colors", &&RGB::light_blue());
         let input = Term::read_line(&term).unwrap();
         term.clear_last_lines(5).unwrap();
-        if input == exit {
+        if input == "0".to_string() {
             return Action::Exit;
         }
-        if input == exit {
-            return Action::Exit;
-        }
-        if input == next_move {
+        if input == "1".to_string() {
             return Action::NextMove;
         }
-        if input == close_columns {
+        if input == "2".to_string() {
             return Action::CloseColumns;
         }
-        if input == close_colors {
+        if input == "3".to_string() {
             return Action::CloseColors;
         }
     }
