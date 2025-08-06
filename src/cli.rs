@@ -1,8 +1,8 @@
-use crate::game::{Color, DiceRoll, Field, Game, Move, Position};
+use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position};
 use colored::Colorize;
 use console::Term;
 
-pub struct RGB((u8, u8, u8));
+struct RGB((u8, u8, u8));
 
 impl RGB {
     fn red() -> Self {
@@ -41,33 +41,27 @@ impl RGB {
 }
 
 pub enum Action {
-    Exit,
     NextMove,
     CloseColumns,
     CloseColors,
 }
 
-pub fn menu(term: &Term) -> Action {
-    loop {
-        println_rgb("0 => Exit", &RGB::light_lilac());
-        println_rgb("1 => Next Move", &&RGB::light_green());
-        println_rgb("2 => Close Columns", &&RGB::light_blue());
-        println_rgb("3 => Close Colors", &&RGB::light_blue());
-        let input = Term::read_line(&term).unwrap();
-        term.clear_last_lines(5).unwrap();
-        if input == "0".to_string() {
-            return Action::Exit;
-        }
-        if input == "1".to_string() {
-            return Action::NextMove;
-        }
-        if input == "2".to_string() {
-            return Action::CloseColumns;
-        }
-        if input == "3".to_string() {
-            return Action::CloseColors;
-        }
+pub fn menu(term: &Term) -> Option<Action> {
+    println_rgb("1 => Next Move", &&RGB::cyan());
+    println_rgb("2 => Close Columns", &&RGB::cyan());
+    println_rgb("3 => Close Colors", &&RGB::cyan());
+    let input = Term::read_line(&term).unwrap();
+    term.clear_last_lines(4).unwrap();
+    if input == "1".to_string() {
+        return Some(Action::NextMove);
     }
+    if input == "2".to_string() {
+        return Some(Action::CloseColumns);
+    }
+    if input == "3".to_string() {
+        return Some(Action::CloseColors);
+    }
+    None
 }
 
 pub fn get_usable_dices(all_dices: Vec<DiceRoll>, game: &Game) -> Vec<DiceRoll> {
@@ -86,27 +80,31 @@ pub fn get_usable_dices(all_dices: Vec<DiceRoll>, game: &Game) -> Vec<DiceRoll> 
 
 pub fn get_dices(term: &Term) -> Vec<DiceRoll> {
     let colors = get_colors(term);
-    print_colors(colors);
-    let numbers = get_numbers(term);
-    print_numbers(numbers);
-    colors
-        .into_iter()
-        .enumerate()
-        .fold(Vec::new(), |acc, (color_as_index, exists)| {
-            if exists {
-                numbers
-                    .iter()
-                    .enumerate()
-                    .fold(acc, |mut acc, (number_as_index, exists)| {
-                        if *exists {
-                            acc.push(DiceRoll::from_indices(color_as_index, number_as_index));
-                        }
-                        acc
-                    })
-            } else {
-                acc
-            }
-        })
+    if colors.contains(&true) {
+        print_colors(colors);
+        let numbers = get_numbers(term);
+        print_numbers(numbers);
+        colors
+            .into_iter()
+            .enumerate()
+            .fold(Vec::new(), |acc, (color_as_index, exists)| {
+                if exists {
+                    numbers
+                        .iter()
+                        .enumerate()
+                        .fold(acc, |mut acc, (number_as_index, exists)| {
+                            if *exists {
+                                acc.push(DiceRoll::from_indices(color_as_index, number_as_index));
+                            }
+                            acc
+                        })
+                } else {
+                    acc
+                }
+            })
+    } else {
+        Vec::new()
+    }
 }
 
 pub fn is_correct(term: &Term) -> bool {
@@ -159,6 +157,44 @@ fn get_colors(term: &Term) -> [bool; 6] {
     ]
 }
 
+pub fn close_columns(game: &mut Game, term: &Term) {
+    println_rgb("columns to close..", &RGB::cyan());
+    let input = Term::read_line(&term).unwrap();
+    term.clear_last_lines(2).unwrap();
+    let mut valid = false;
+    for i in 0..15 {
+        if input.contains((i + 'a' as u8) as char) {
+            valid = true;
+            print_rgb(&format!("{} ", (i + 'a' as u8) as char), &RGB::cyan());
+        }
+    }
+    if !valid {
+        return;
+    }
+    println!();
+    if is_correct(&term) {
+        for i in 0..15 {
+            if input.contains((i + 'a' as u8) as char) {
+                game.state.closed_columns.insert(i);
+            }
+        }
+    }
+}
+
+pub fn close_colors(game: &mut Game, term: &Term) {
+    let colors = get_colors(&term);
+    if colors.contains(&true) {
+        print_colors(colors);
+        if is_correct(&term) {
+            for i in 0..5 {
+                if colors[i] {
+                    game.state.closed_colors.insert(COLORS[i]);
+                }
+            }
+        }
+    }
+}
+
 fn print_numbers(numbers: [bool; 6]) {
     let color = &RGB::cyan();
     if numbers[0] {
@@ -209,42 +245,150 @@ fn print_colors(colors: [bool; 6]) {
         print_rgb("o", &RGB::blue());
         print_rgb("w", &RGB::light_lilac());
     }
-    if colors.contains(&true) {
-        println!();
-    }
+    println!();
 }
 
 pub fn print_game(game: &Game) {
-    clearscreen::clear().unwrap();
-    print_header();
-    for y in 0..7 {
-        for x in 0..15 {
-            print_field(game.get_field(x, y), false);
-        }
-        println!();
-    }
-    println!();
+    print_game_mv(game, &Move::new(game, &Vec::new()));
 }
 
-pub fn show_move(mv: &Move, term: &Term) {
+pub fn show_move(mv: &Move) {
+    print_game_mv(mv.game, mv);
+}
+
+fn print_game_mv(game: &Game, mv: &Move) {
     clearscreen::clear().unwrap();
-    print_header();
+    print_header(&game);
     for y in 0..7 {
         for x in 0..15 {
             if mv.positions.contains(&Position::new_usize(x, y)) {
-                print_field(mv.game.get_field(x, y), true);
+                print_field(&mv.game, x, y, true);
             } else {
-                print_field(mv.game.get_field(x, y), false);
+                print_field(&mv.game, x, y, false);
             }
         }
-        println!();
+        match y {
+            0 => print_color_points(game, &Color::Yellow),
+            1 => print_color_points(game, &Color::Blue),
+            2 => print_color_points(game, &Color::Red),
+            3 => print_color_points(game, &Color::Orange),
+            4 => {
+                print_rgb(" b", &RGB::green());
+                print_rgb("o", &RGB::yellow());
+                print_rgb("n", &RGB::blue());
+                print_rgb("u", &RGB::red());
+                print_rgb("s ", &RGB::orange());
+                print_color_points_sum(game);
+            }
+            5 => {
+                print_rgb(" r", &RGB::red());
+                print_rgb("a", &RGB::pink());
+                print_rgb("i", &RGB::light_lilac());
+                print_rgb("n", &RGB::lilac());
+                print_rgb("b", &RGB::blue());
+                print_rgb("o", &RGB::light_blue());
+                print_rgb("w", &RGB::cyan());
+                print_rgb("s ", &RGB::light_green());
+                println_rgb(&game.state.rainbows.to_string(), &RGB::green());
+            }
+            6 => {
+                print_rgb(" stars ", &RGB::cyan());
+                println_rgb(&game.get_star_points().to_string(), &RGB::cyan());
+            }
+            _ => unreachable!(),
+        }
+    }
+    for point in game.get_column_points() {
+        print_rgb(&point.to_string(), &RGB::cyan());
+    }
+    print!(" ");
+    if game.is_over() {
+        println!("{}", game.all_points().to_string().blink());
+    } else {
+        println!("{}", game.all_points());
     }
     println!();
-    Term::read_line(&term).unwrap();
 }
 
-fn print_header() {
-    println_rgb("abcdefghijklmno", &RGB::cyan());
+fn print_header(game: &Game) {
+    for i in 0..15 {
+        let c = ('a' as u8 + i) as char;
+        if game.state.board.column_finished(i) {
+            if game.state.closed_columns.contains(&i) {
+                print!(
+                    "{}",
+                    c.to_string()
+                        .color(colored::Color::TrueColor {
+                            r: 0,
+                            g: u8::MAX,
+                            b: u8::MAX
+                        })
+                        .dimmed()
+                        .strikethrough()
+                )
+            } else {
+                print!(
+                    "{}",
+                    c.to_string()
+                        .color(colored::Color::TrueColor {
+                            r: 0,
+                            g: u8::MAX,
+                            b: u8::MAX
+                        })
+                        .strikethrough()
+                )
+            }
+        } else {
+            if game.state.closed_columns.contains(&i) {
+                print!(
+                    "{}",
+                    c.to_string()
+                        .color(colored::Color::TrueColor {
+                            r: 0,
+                            g: u8::MAX,
+                            b: u8::MAX
+                        })
+                        .underline()
+                )
+            } else {
+                print!(
+                    "{}",
+                    c.to_string().color(colored::Color::TrueColor {
+                        r: 0,
+                        g: u8::MAX,
+                        b: u8::MAX
+                    })
+                )
+            }
+        }
+    }
+    print_color_points(game, &Color::Green);
+}
+
+fn print_color_points(game: &Game, color: &Color) {
+    print!(" ");
+    if game.state.closed_colors.contains(color) {
+        println!(
+            "{}",
+            &game
+                .get_color_points(color)
+                .to_string()
+                .color(colored_color_from_color(&color))
+                .underline()
+        );
+    } else {
+        println!(
+            "{}",
+            &game
+                .get_color_points(color)
+                .to_string()
+                .color(colored_color_from_color(&color))
+        );
+    }
+}
+
+fn print_color_points_sum(game: &Game) {
+    println_rgb(&game.get_color_points_sum().to_string(), &RGB::cyan());
 }
 
 fn println_rgb(text: &str, RGB((r, g, b)): &RGB) {
@@ -269,7 +413,8 @@ fn print_rgb(text: &str, RGB((r, g, b)): &RGB) {
     )
 }
 
-fn print_field(field: &Field, highlight: bool) {
+fn print_field(game: &Game, x: usize, y: usize, highlight: bool) {
+    let field = game.get_field(x, y);
     let color = field_color_to_colored_color(field);
     let mut colored_string;
     if field.star {
@@ -284,17 +429,14 @@ fn print_field(field: &Field, highlight: bool) {
         colored_string = colored_string.underline();
     }
     if highlight {
-        print!(
-            "{}",
-            colored_string.on_color(colored::Color::TrueColor { r: 0, g: 0, b: 0 })
-        );
+        print!("{}", colored_string.blink());
     } else {
         print!("{}", colored_string);
     }
 }
 
-fn field_color_to_colored_color(field: &Field) -> colored::Color {
-    let color = match field.color {
+fn colored_color_from_color(color: &Color) -> colored::Color {
+    match color {
         Color::Blue => colored::Color::TrueColor {
             r: 0,
             g: 0,
@@ -320,7 +462,10 @@ fn field_color_to_colored_color(field: &Field) -> colored::Color {
             g: u8::MAX,
             b: 0,
         },
-        _ => panic!("no valid color"),
-    };
-    color
+        _ => unreachable!(),
+    }
+}
+
+fn field_color_to_colored_color(field: &Field) -> colored::Color {
+    colored_color_from_color(&field.color)
 }

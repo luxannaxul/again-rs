@@ -1,18 +1,26 @@
 use crate::predefined_fields;
 use std::collections::HashSet;
 
+pub const COLORS: [Color; 5] = [
+    Color::Green,
+    Color::Yellow,
+    Color::Blue,
+    Color::Red,
+    Color::Orange,
+];
+
 pub struct Game {
-    state: State,
+    pub state: State,
 }
 
-struct State {
-    board: Board,
-    closed_colors: HashSet<Color>,
-    closed_columns: HashSet<usize>,
-    rainbows: u8,
+pub struct State {
+    pub board: Board,
+    pub closed_colors: HashSet<Color>,
+    pub closed_columns: HashSet<u8>,
+    pub rainbows: u8,
 }
 
-struct Board {
+pub struct Board {
     fields: [[Field; 7]; 15],
 }
 
@@ -56,6 +64,7 @@ impl DiceRoll {
     fn new(color: Color, number: Option<u8>) -> Self {
         Self { color, number }
     }
+
     pub fn from_indices(color_as_index: usize, number_as_index: usize) -> Self {
         let color = match color_as_index {
             0 => Color::Green,
@@ -139,12 +148,14 @@ impl Position {
             y: y as u8,
         }
     }
+
     fn new(x: u8, y: u8) -> Self {
         Self {
             x: x as u8,
             y: y as u8,
         }
     }
+
     pub fn get_reachable_positions(game: &Game) -> Vec<Self> {
         let fields = &game.state.board.fields;
         let mut positions = Vec::new();
@@ -157,6 +168,7 @@ impl Position {
         }
         positions
     }
+
     fn get_neighbours(&self) -> [Self; 4] {
         let x = self.x;
         let y = self.y;
@@ -167,12 +179,13 @@ impl Position {
             Self::new(x + 1, y),
         ]
     }
+
     fn out_of_bounds(&self) -> bool {
         self.x >= 15 || self.y >= 7
     }
 }
 
-#[derive(PartialEq, Debug, Clone, Copy)]
+#[derive(PartialEq, Debug, Clone, Copy, Hash, Eq)]
 pub enum Color {
     Blue,
     Green,
@@ -188,14 +201,130 @@ impl Game {
             state: State::new(board_color),
         }
     }
+
     pub fn is_over(&self) -> bool {
-        self.state.board.colors_finished() >= 2 || self.state.closed_colors.len() >= 2
+        self.state.board.colors_finished().len() >= 2 || self.state.closed_colors.len() >= 2
     }
+
+    pub fn all_points(&self) -> i8 {
+        let mut points = 0;
+        points += self.get_star_points();
+        points += self.get_color_points_sum() as i8;
+        points += self.get_column_points_sum() as i8;
+        points += self.state.rainbows as i8;
+        points
+    }
+
     pub fn get_field(&self, x: usize, y: usize) -> &Field {
         &self.state.board.fields[x][y]
     }
+
     pub fn get_field_u8(&self, x: u8, y: u8) -> &Field {
         &self.state.board.fields[x as usize][y as usize]
+    }
+
+    pub fn get_column_points(&self) -> [u8; 15] {
+        let mut points = [0; 15];
+        for column in 0..15 {
+            if self.state.board.column_finished(column) {
+                points[column as usize] = self.points_from_column(column);
+            }
+        }
+        points
+    }
+
+    pub fn get_color_points(&self, color: &Color) -> u8 {
+        if self.state.board.color_finished(color) {
+            self.points_from_color(color)
+        } else {
+            0
+        }
+    }
+
+    pub fn get_color_points_sum(&self) -> u8 {
+        let mut points = 0;
+        for color in COLORS {
+            if self.state.board.color_finished(&color) {
+                points += self.points_from_color(&color);
+            }
+        }
+        points
+    }
+
+    pub fn get_star_points(&self) -> i8 {
+        let mut points = 0;
+        let fields = self.state.board.fields;
+        for x in 0..15 {
+            for y in 0..7 {
+                let field = fields[x][y];
+                if field.star && !field.marked {
+                    points -= 2;
+                }
+            }
+        }
+        points
+    }
+
+    fn points_from_color(&self, color: &Color) -> u8 {
+        if self.state.closed_colors.contains(color) {
+            3
+        } else {
+            5
+        }
+    }
+
+    fn get_column_points_sum(&self) -> u8 {
+        let mut points = 0;
+        for column in 0..15 {
+            if self.state.board.column_finished(column) {
+                points += self.points_from_column(column);
+            }
+        }
+        points
+    }
+
+    fn points_from_column(&self, column: u8) -> u8 {
+        if self.state.closed_columns.contains(&column) {
+            // closed
+            match column {
+                0 => 3,
+                1 => 2,
+                2 => 2,
+                3 => 2,
+                4 => 1,
+                5 => 1,
+                6 => 1,
+                7 => 0,
+                8 => 1,
+                9 => 1,
+                10 => 1,
+                11 => 2,
+                12 => 2,
+                13 => 2,
+                14 => 3,
+                _ => unreachable!(),
+            }
+        } else {
+            // free
+            match column {
+                0 => 5,
+                1 => 3,
+                2 => 3,
+                3 => 3,
+                4 => 2,
+                5 => 2,
+                6 => 2,
+                7 => 1,
+                8 => 2,
+                9 => 2,
+                10 => 2,
+                11 => 3,
+                12 => 3,
+                13 => 3,
+                14 => 5,
+                _ => unreachable!(),
+            }
+        }
     }
 }
 
@@ -225,30 +354,32 @@ impl Board {
         board
     }
 
-    fn colors_finished(&self) -> u8 {
-        let mut colors_finished = 0;
-        let colors = [
-            Color::Blue,
-            Color::Green,
-            Color::Orange,
-            Color::Red,
-            Color::Yellow,
-        ];
-        for color in colors {
-            if self.color_finished(color) {
-                colors_finished += 1;
+    pub fn colors_finished(&self) -> Vec<Color> {
+        let mut colors_finished = Vec::new();
+        for color in COLORS {
+            if self.color_finished(&color) {
+                colors_finished.push(color);
             }
         }
         colors_finished
     }
 
-    fn color_finished(&self, color: Color) -> bool {
+    pub fn color_finished(&self, color: &Color) -> bool {
         for x in 0..15 {
             for y in 0..7 {
                 let field = &self.fields[x][y];
-                if field.color == color && !field.marked {
+                if field.color == *color && !field.marked {
                     return false;
                 }
+            }
+        }
+        true
+    }
+
+    pub fn column_finished(&self, column: u8) -> bool {
+        for y in 0..7 {
+            if !self.fields[column as usize][y].marked {
+                return false;
             }
         }
         true
