@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use console::Term;
 
 use crate::{
@@ -7,7 +5,7 @@ use crate::{
         Action, close_colors, close_columns, get_dices, get_usable_dices, is_correct, menu,
         print_game, show_move,
     },
-    game::{Color, Game, Move, Position},
+    game::{Color, Game, Move},
 };
 
 mod cli;

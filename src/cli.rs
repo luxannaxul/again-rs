@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position};
 use colored::Colorize;
 use console::Term;
@@ -249,7 +251,7 @@ fn print_colors(colors: [bool; 6]) {
 }
 
 pub fn print_game(game: &Game) {
-    print_game_mv(game, &Move::new(game, Vec::new(), &DiceRoll::dummy()));
+    print_game_mv(game, &Move::new(game, HashSet::new(), &DiceRoll::dummy()));
 }
 
 pub fn show_move(mv: &Move) {

@@ -1,5 +1,7 @@
 use crate::predefined_fields;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+const MAX_COMPONENT_SIZE: u8 = 6;
 
 pub const COLORS: [Color; 5] = [
     Color::Green,
@@ -11,6 +13,7 @@ pub const COLORS: [Color; 5] = [
 
 pub struct Game {
     pub state: State,
+    blocks: HashMap<Position, Block>,
 }
 
 pub struct State {
@@ -34,12 +37,40 @@ pub struct Field {
 
 pub struct Move<'a> {
     pub game: &'a Game,
-    pub positions: Vec<Position>,
+    pub positions: HashSet<Position>,
     pub dice_roll: &'a DiceRoll,
 }
 
+#[derive(PartialEq, Eq, Hash)]
+struct Block {
+    color: Color,
+    size: u8,
+}
+
+impl Block {
+    fn from_position(game: &Game, position: &Position) -> Self {
+        Self {
+            color: game.field_from_position(position).color,
+            size: Self::size_calculator(game, position, MAX_COMPONENT_SIZE),
+        }
+    }
+    fn size_calculator(game: &Game, position: &Position, size: u8) -> u8 {
+        for color in COLORS {
+            if game.state.board.can_be_filled_with(
+                position.clone(),
+                color,
+                size,
+                &mut HashSet::new(),
+            ) {
+                return size;
+            }
+        }
+        Self::size_calculator(game, position, size - 1)
+    }
+}
+
 impl<'a> Move<'a> {
-    pub fn new(game: &'a Game, positions: Vec<Position>, dice_roll: &'a DiceRoll) -> Self {
+    pub fn new(game: &'a Game, positions: HashSet<Position>, dice_roll: &'a DiceRoll) -> Self {
         Self {
             game,
             positions,
@@ -49,13 +80,68 @@ impl<'a> Move<'a> {
 
     pub fn from_dices(game: &'a Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
         let reachable_positions = &Position::get_reachable_positions(game);
-        usable_dices
+        let all_moves = usable_dices
             .iter()
             .fold(Vec::new(), |mut acc, usable_dice| {
                 acc.extend(Self::from_dice(game, usable_dice, reachable_positions));
                 acc
-            })
-        // TODO filter for reasonable moves
+            });
+        let mut hash_map: HashMap<&Block, Vec<Move>> = HashMap::new();
+        all_moves.into_iter().for_each(|mv| {
+            if let Some(moves) = hash_map.get_mut(
+                game.blocks
+                    .get(&mv.positions.iter().next().unwrap())
+                    .unwrap(),
+            ) {
+                // move(s) for this block already exist
+                if moves
+                    .iter()
+                    .filter(|already_existing_mv| {
+                        already_existing_mv.positions.len() > mv.positions.len()
+                    })
+                    .count()
+                    == 0
+                {
+                    // no move has more positions than this one
+                    if moves
+                        .iter()
+                        .filter(|already_existing_mv| {
+                            already_existing_mv.positions.len() == mv.positions.len()
+                        })
+                        .count()
+                        == 0
+                    {
+                        // no move has as many positions as this one
+                        hash_map.insert(
+                            game.blocks
+                                .get(mv.positions.iter().next().unwrap())
+                                .unwrap(),
+                            vec![mv],
+                        );
+                    } else {
+                        // no move has less positions than this one
+                        if moves
+                            .iter()
+                            .filter(|already_existing_mv| {
+                                !already_existing_mv.positions.is_disjoint(&mv.positions)
+                            })
+                            .count()
+                            == 0
+                        {
+                            moves.push(mv);
+                        }
+                    }
+                }
+            } else {
+                hash_map.insert(
+                    game.blocks
+                        .get(&mv.positions.iter().next().unwrap())
+                        .unwrap(),
+                    vec![mv],
+                );
+            }
+        });
+        hash_map.into_values().flatten().collect()
     }
 
     fn from_dice(
@@ -80,6 +166,7 @@ impl<'a> Move<'a> {
             })
     }
 
+    // TODO many ways for high numbers are found, improve performance!!!
     fn from_position(
         game: &'a Game,
         dice_roll: &'a DiceRoll,
@@ -96,28 +183,6 @@ impl<'a> Move<'a> {
             visited.insert(position);
             return vec![Move::new(game, visited.into_iter().collect(), dice_roll)];
         }
-        // let field = &self.fields[position.x as usize][position.y as usize];
-        // if !(field.color == color) || field.marked {
-        //     return false;
-        // }
-        // if number <= 1 {
-        //     return true;
-        // }
-        // visited.insert(position);
-        // visited
-        //     .iter()
-        //     .fold(HashSet::new(), |mut acc: HashSet<Position>, position| {
-        //         acc.extend(
-        //             position.get_neighbours().iter().filter(|position| {
-        //                 !(position.out_of_bounds() || visited.contains(position))
-        //             }),
-        //         );
-        //         acc
-        //     })
-        //     .into_iter()
-        //     .fold(false, |acc, position| {
-        //         acc || self.can_be_filled_with(position, color, number - 1, visited)
-        //     })
         visited.insert(position);
         visited
             .iter()
@@ -303,9 +368,18 @@ pub enum Color {
 
 impl Game {
     pub fn new(board_color: Color) -> Self {
-        Game {
+        let mut game = Game {
             state: State::new(board_color),
+            blocks: HashMap::new(),
+        };
+        for x in 0..15 {
+            for y in 0..7 {
+                let position = Position::new_usize(x, y);
+                game.blocks
+                    .insert(position, Block::from_position(&game, &position));
+            }
         }
+        game
     }
 
     pub fn is_over(&self) -> bool {
