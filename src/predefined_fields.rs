@@ -8,7 +8,7 @@ fn field(string: &str) -> [[Field; 7]; 15] {
     let mut chars_iter = string.chars();
     let mut field: [[Field; 7]; 15] = [[Field {
         color: Color::Rainbow,
-        star: true,
+        star: false,
         marked: false,
         reachable: false,
     }; 7]; 15];

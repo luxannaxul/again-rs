@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use console::Term;
 
 use crate::{
@@ -15,6 +17,10 @@ mod predefined_fields;
 mod predefined_fields_tests;
 
 fn main() {
+    // TODO search for Debug, delete all derive Debug
+    // TODO search for dgb!, delete all dbg!
+    // TODO search for DEBUG, delete all DEBUG
+    // TODO search for TEST, delte all TEST
     let mut game = Game::new(Color::Rainbow);
     play_game(&mut game);
 }
@@ -39,15 +45,13 @@ fn next_move(game: &Game, term: &Term) {
     if dices.is_empty() || !is_correct(&term) {
         return;
     }
-    let usable_dices = dbg!(get_usable_dices(dices.clone(), game));
+    // DEBUG
+    let usable_dices = dbg!(get_usable_dices(&dices, game));
     Term::read_line(&term).unwrap();
+
     if usable_dices.len() == 0 {
         Term::read_line(&term).unwrap();
         return;
     }
-
-    // DEBUG
-    let pos = &vec![Position::new_usize(0, 3), Position::new_usize(0, 4)];
-    show_move(&Move::new(&game, pos));
-    Term::read_line(&term).unwrap();
+    let moves = Move::from_dices(game, &usable_dices);
 }

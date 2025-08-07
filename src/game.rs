@@ -33,13 +33,31 @@ pub struct Field {
 }
 
 pub struct Move<'a> {
-    pub positions: &'a Vec<Position>,
     pub game: &'a Game,
+    pub positions: Vec<Position>,
+    pub dice_roll: &'a DiceRoll,
 }
 
 impl<'a> Move<'a> {
-    pub fn new(game: &'a Game, positions: &'a Vec<Position>) -> Self {
-        Self { positions, game }
+    pub fn new(game: &'a Game, positions: Vec<Position>, dice_roll: &'a DiceRoll) -> Self {
+        Self {
+            game,
+            positions,
+            dice_roll,
+        }
+    }
+
+    pub fn from_dices(game: &'a Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
+        usable_dices
+            .iter()
+            .fold(Vec::new(), |mut acc, usable_dice| {
+                acc.extend(Self::from_dice(game, usable_dice));
+                acc
+            })
+    }
+
+    fn from_dice(game: &'a Game, usable_dice: &'a DiceRoll) -> Vec<Self> {
+        todo!()
     }
 }
 
@@ -133,6 +151,10 @@ impl DiceRoll {
             })
         }
     }
+
+    pub fn dummy() -> Self {
+        Self::from_indices(5, 5)
+    }
 }
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone, Copy)]
@@ -203,7 +225,9 @@ impl Game {
     }
 
     pub fn is_over(&self) -> bool {
-        self.state.board.colors_finished().len() >= 2 || self.state.closed_colors.len() >= 2
+        self.state.board.colors_finished().len() >= 2
+            || self.state.closed_colors.len() >= 2
+            || self.colors_closed_combined_geq_two()
     }
 
     pub fn all_points(&self) -> i8 {
@@ -263,6 +287,17 @@ impl Game {
             }
         }
         points
+    }
+
+    fn colors_closed_combined_geq_two(&self) -> bool {
+        let mut colors_closed_combined = 0;
+        for color in COLORS {
+            if self.state.closed_colors.contains(&color) || self.state.board.color_finished(&color)
+            {
+                colors_closed_combined += 1;
+            }
+        }
+        colors_closed_combined >= 2
     }
 
     fn points_from_color(&self, color: &Color) -> u8 {

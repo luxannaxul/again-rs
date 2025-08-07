@@ -64,9 +64,9 @@ pub fn menu(term: &Term) -> Option<Action> {
     None
 }
 
-pub fn get_usable_dices(all_dices: Vec<DiceRoll>, game: &Game) -> Vec<DiceRoll> {
+pub fn get_usable_dices<'a>(all_dices: &'a Vec<DiceRoll>, game: &Game) -> Vec<&'a DiceRoll> {
     let reachable_positions = &Position::get_reachable_positions(game);
-    let usable_dices = all_dices.into_iter().fold(Vec::new(), |mut acc, dice| {
+    let usable_dices = all_dices.iter().fold(Vec::new(), |mut acc, dice| {
         if dice.is_valid(game, reachable_positions) {
             acc.push(dice);
         }
@@ -78,7 +78,7 @@ pub fn get_usable_dices(all_dices: Vec<DiceRoll>, game: &Game) -> Vec<DiceRoll> 
     usable_dices
 }
 
-pub fn get_dices(term: &Term) -> Vec<DiceRoll> {
+pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
     let colors = get_colors(term);
     if colors.contains(&true) {
         print_colors(colors);
@@ -129,11 +129,11 @@ fn get_numbers(term: &Term) -> [bool; 6] {
 }
 
 fn get_colors(term: &Term) -> [bool; 6] {
-    print_rgb("g = green, ", &RGB::green());
-    print_rgb("y = yellow, ", &RGB::yellow());
-    print_rgb("b = blue, ", &RGB::blue());
-    print_rgb("r = red, ", &RGB::red());
-    print_rgb("o = orange, ", &RGB::orange());
+    println_rgb("g = green,", &RGB::green());
+    println_rgb("y = yellow,", &RGB::yellow());
+    println_rgb("b = blue,", &RGB::blue());
+    println_rgb("r = red,", &RGB::red());
+    println_rgb("o = orange,", &RGB::orange());
     print_rgb("x ", &RGB::pink());
     print_rgb("= ", &&RGB::light_lilac());
     print_rgb("r", &RGB::lilac());
@@ -146,7 +146,7 @@ fn get_colors(term: &Term) -> [bool; 6] {
     print_rgb(".", &RGB::orange());
     println_rgb(".", &RGB::red());
     let input = Term::read_line(&term).unwrap();
-    term.clear_last_lines(2).unwrap();
+    term.clear_last_lines(7).unwrap();
     [
         input.contains("g"),
         input.contains("y"),
@@ -249,7 +249,7 @@ fn print_colors(colors: [bool; 6]) {
 }
 
 pub fn print_game(game: &Game) {
-    print_game_mv(game, &Move::new(game, &Vec::new()));
+    print_game_mv(game, &Move::new(game, Vec::new(), &DiceRoll::dummy()));
 }
 
 pub fn show_move(mv: &Move) {
@@ -280,17 +280,7 @@ fn print_game_mv(game: &Game, mv: &Move) {
                 print_rgb("s ", &RGB::orange());
                 print_color_points_sum(game);
             }
-            5 => {
-                print_rgb(" r", &RGB::red());
-                print_rgb("a", &RGB::pink());
-                print_rgb("i", &RGB::light_lilac());
-                print_rgb("n", &RGB::lilac());
-                print_rgb("b", &RGB::blue());
-                print_rgb("o", &RGB::light_blue());
-                print_rgb("w", &RGB::cyan());
-                print_rgb("s ", &RGB::light_green());
-                println_rgb(&game.state.rainbows.to_string(), &RGB::green());
-            }
+            5 => print_rainbows(game),
             6 => {
                 print_rgb(" stars ", &RGB::cyan());
                 println_rgb(&game.get_star_points().to_string(), &RGB::cyan());
@@ -310,6 +300,30 @@ fn print_game_mv(game: &Game, mv: &Move) {
     println!();
 }
 
+fn print_rainbows(game: &Game) {
+    print_rgb(" r", &RGB::red());
+    print_rgb("a", &RGB::pink());
+    print_rgb("i", &RGB::light_lilac());
+    print_rgb("n", &RGB::lilac());
+    print_rgb("b", &RGB::blue());
+    print_rgb("o", &RGB::light_blue());
+    print_rgb("w", &RGB::cyan());
+    print_rgb("s ", &RGB::light_green());
+    let rainbow_colors: [&RGB; 9] = [
+        &RGB::red(),
+        &RGB::pink(),
+        &RGB::light_lilac(),
+        &RGB::lilac(),
+        &RGB::blue(),
+        &RGB::light_blue(),
+        &RGB::cyan(),
+        &RGB::light_green(),
+        &RGB::green(),
+    ];
+    let rainbows = game.state.rainbows;
+    println_rgb(&rainbows.to_string(), rainbow_colors[rainbows as usize]);
+}
+
 fn print_header(game: &Game) {
     for i in 0..15 {
         let c = ('a' as u8 + i) as char;
@@ -323,7 +337,7 @@ fn print_header(game: &Game) {
                             g: u8::MAX,
                             b: u8::MAX
                         })
-                        .dimmed()
+                        .underline()
                         .strikethrough()
                 )
             } else {
@@ -418,7 +432,7 @@ fn print_field(game: &Game, x: usize, y: usize, highlight: bool) {
     let color = field_color_to_colored_color(field);
     let mut colored_string;
     if field.star {
-        colored_string = "☆".color(color);
+        colored_string = "✩".color(color);
     } else {
         colored_string = "▢".color(color);
     }
