@@ -275,7 +275,7 @@ impl Field {
             color,
             star,
             marked: false,
-            reachable: true,
+            reachable: false,
         }
     }
 }
