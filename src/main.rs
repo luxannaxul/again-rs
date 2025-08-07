@@ -54,4 +54,8 @@ fn next_move(game: &Game, term: &Term) {
         return;
     }
     let moves = Move::from_dices(game, &usable_dices);
+    for mv in &moves {
+        show_move(mv);
+        Term::read_line(&term).unwrap();
+    }
 }

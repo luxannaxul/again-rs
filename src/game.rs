@@ -48,16 +48,100 @@ impl<'a> Move<'a> {
     }
 
     pub fn from_dices(game: &'a Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
+        let reachable_positions = &Position::get_reachable_positions(game);
         usable_dices
             .iter()
             .fold(Vec::new(), |mut acc, usable_dice| {
-                acc.extend(Self::from_dice(game, usable_dice));
+                acc.extend(Self::from_dice(game, usable_dice, reachable_positions));
+                acc
+            })
+        // TODO filter for reasonable moves
+    }
+
+    fn from_dice(
+        game: &'a Game,
+        usable_dice: &'a DiceRoll,
+        reachable_positions: &Vec<Position>,
+    ) -> Vec<Self> {
+        let color = usable_dice.color;
+        reachable_positions
+            .iter()
+            .filter(|position| game.field_from_position(position).color == color)
+            .fold(Vec::new(), |mut acc, position| {
+                acc.extend(Self::from_position(
+                    game,
+                    usable_dice,
+                    *position,
+                    HashSet::new(),
+                    usable_dice.number.unwrap(),
+                    &usable_dice.color,
+                ));
                 acc
             })
     }
 
-    fn from_dice(game: &'a Game, usable_dice: &'a DiceRoll) -> Vec<Self> {
-        todo!()
+    fn from_position(
+        game: &'a Game,
+        dice_roll: &'a DiceRoll,
+        position: Position,
+        mut visited: HashSet<Position>,
+        number: u8,
+        color: &Color,
+    ) -> Vec<Self> {
+        let field = game.field_from_position(&position);
+        if !(field.color == *color) || field.marked {
+            return Vec::new();
+        }
+        if number <= 1 {
+            visited.insert(position);
+            return vec![Move::new(game, visited.into_iter().collect(), dice_roll)];
+        }
+        // let field = &self.fields[position.x as usize][position.y as usize];
+        // if !(field.color == color) || field.marked {
+        //     return false;
+        // }
+        // if number <= 1 {
+        //     return true;
+        // }
+        // visited.insert(position);
+        // visited
+        //     .iter()
+        //     .fold(HashSet::new(), |mut acc: HashSet<Position>, position| {
+        //         acc.extend(
+        //             position.get_neighbours().iter().filter(|position| {
+        //                 !(position.out_of_bounds() || visited.contains(position))
+        //             }),
+        //         );
+        //         acc
+        //     })
+        //     .into_iter()
+        //     .fold(false, |acc, position| {
+        //         acc || self.can_be_filled_with(position, color, number - 1, visited)
+        //     })
+        visited.insert(position);
+        visited
+            .iter()
+            .fold(HashSet::new(), |mut acc, position| {
+                acc.extend(position.get_neighbours().iter().filter(|position| {
+                    !position.out_of_bounds()
+                        && game.field_from_position(position).color == dice_roll.color
+                        && !game.field_from_position(position).marked
+                        && !visited.contains(&position)
+                }));
+                acc
+            })
+            .into_iter()
+            .fold(Vec::new(), |mut acc, position| {
+                acc.extend(Self::from_position(
+                    game,
+                    dice_roll,
+                    position,
+                    visited.clone(),
+                    number - 1,
+                    color,
+                ));
+                acc
+            })
     }
 }
 
@@ -243,8 +327,8 @@ impl Game {
         &self.state.board.fields[x][y]
     }
 
-    pub fn get_field_u8(&self, x: u8, y: u8) -> &Field {
-        &self.state.board.fields[x as usize][y as usize]
+    pub fn field_from_position(&self, position: &Position) -> &Field {
+        self.get_field_u8(position.x, position.y)
     }
 
     pub fn get_column_points(&self) -> [u8; 15] {
@@ -287,6 +371,10 @@ impl Game {
             }
         }
         points
+    }
+
+    fn get_field_u8(&self, x: u8, y: u8) -> &Field {
+        &self.state.board.fields[x as usize][y as usize]
     }
 
     fn colors_closed_combined_geq_two(&self) -> bool {

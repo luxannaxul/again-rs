@@ -256,6 +256,7 @@ pub fn show_move(mv: &Move) {
     print_game_mv(mv.game, mv);
 }
 
+// TODO change mv to positions
 fn print_game_mv(game: &Game, mv: &Move) {
     clearscreen::clear().unwrap();
     print_header(&game);
