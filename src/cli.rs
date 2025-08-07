@@ -52,15 +52,15 @@ pub fn menu(term: &Term) -> Option<Action> {
     println_rgb("1 => Next Move", &&RGB::cyan());
     println_rgb("2 => Close Columns", &&RGB::cyan());
     println_rgb("3 => Close Colors", &&RGB::cyan());
-    let input = Term::read_line(&term).unwrap();
-    term.clear_last_lines(4).unwrap();
-    if input == "1".to_string() {
+    let input = Term::read_char(&term).unwrap();
+    term.clear_last_lines(3).unwrap();
+    if input == '1' {
         return Some(Action::NextMove);
     }
-    if input == "2".to_string() {
+    if input == '2' {
         return Some(Action::CloseColumns);
     }
-    if input == "3".to_string() {
+    if input == '3' {
         return Some(Action::CloseColors);
     }
     None
@@ -251,23 +251,22 @@ fn print_colors(colors: [bool; 6]) {
 }
 
 pub fn print_game(game: &Game) {
-    print_game_mv(game, &Move::new(game, HashSet::new(), &DiceRoll::dummy()));
+    print_game_mv(game, &Move::new(HashSet::new(), &DiceRoll::dummy()));
 }
 
-pub fn show_move(mv: &Move) {
-    print_game_mv(mv.game, mv);
+pub fn show_move(game: &Game, mv: &Move) {
+    print_game_mv(game, mv);
 }
 
-// TODO change mv to positions
 fn print_game_mv(game: &Game, mv: &Move) {
     clearscreen::clear().unwrap();
     print_header(&game);
     for y in 0..7 {
         for x in 0..15 {
             if mv.positions.contains(&Position::new_usize(x, y)) {
-                print_field(&mv.game, x, y, true);
+                print_field(game, x, y, true);
             } else {
-                print_field(&mv.game, x, y, false);
+                print_field(game, x, y, false);
             }
         }
         match y {
@@ -301,6 +300,38 @@ fn print_game_mv(game: &Game, mv: &Move) {
         println!("{}", game.all_points());
     }
     println!();
+    if mv.positions.len() != 0 {
+        print_colors(dice_rool_print_color(mv.dice_roll));
+        print_numbers(dice_roll_print_number(mv.dice_roll));
+        println!();
+    }
+}
+
+fn dice_roll_print_number(dice_roll: &DiceRoll) -> [bool; 6] {
+    if let Some(number) = dice_roll.number {
+        [
+            number == 1,
+            number == 2,
+            number == 3,
+            number == 4,
+            number == 5,
+            false,
+        ]
+    } else {
+        [false, false, false, false, false, true]
+    }
+}
+
+fn dice_rool_print_color(dice_roll: &DiceRoll) -> [bool; 6] {
+    let color = dice_roll.color;
+    [
+        color == Color::Green,
+        color == Color::Yellow,
+        color == Color::Blue,
+        color == Color::Red,
+        color == Color::Orange,
+        color == Color::Rainbow,
+    ]
 }
 
 fn print_rainbows(game: &Game) {

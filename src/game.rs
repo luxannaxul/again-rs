@@ -36,7 +36,6 @@ pub struct Field {
 }
 
 pub struct Move<'a> {
-    pub game: &'a Game,
     pub positions: HashSet<Position>,
     pub dice_roll: &'a DiceRoll,
 }
@@ -70,9 +69,8 @@ impl Block {
 }
 
 impl<'a> Move<'a> {
-    pub fn new(game: &'a Game, positions: HashSet<Position>, dice_roll: &'a DiceRoll) -> Self {
+    pub fn new(positions: HashSet<Position>, dice_roll: &'a DiceRoll) -> Self {
         Self {
-            game,
             positions,
             dice_roll,
         }
@@ -83,56 +81,60 @@ impl<'a> Move<'a> {
         let all_moves = usable_dices
             .iter()
             .fold(Vec::new(), |mut acc, usable_dice| {
-                acc.extend(Self::from_dice(game, usable_dice, reachable_positions));
+                acc.extend(Self::calling_from_dices(
+                    game,
+                    usable_dice,
+                    reachable_positions,
+                ));
                 acc
             });
+        // hash map for filtering only the biggest moves containing stars for one block
         let mut hash_map: HashMap<&Block, Vec<Move>> = HashMap::new();
         all_moves.into_iter().for_each(|mv| {
-            if let Some(moves) = hash_map.get_mut(
-                game.blocks
-                    .get(&mv.positions.iter().next().unwrap())
-                    .unwrap(),
-            ) {
-                // move(s) for this block already exist
-                if moves
-                    .iter()
-                    .filter(|already_existing_mv| {
-                        already_existing_mv.positions.len() > mv.positions.len()
-                    })
-                    .count()
-                    == 0
-                {
-                    // no move has more positions than this one
-                    if moves
+            let block = game
+                .blocks
+                .get(&mv.positions.iter().next().unwrap())
+                .unwrap();
+            if let Some(moves) = hash_map.get_mut(block) {
+                let existing_len = moves[0].positions.len();
+                let existing_star =
+                    moves[0]
+                        .positions
                         .iter()
-                        .filter(|already_existing_mv| {
-                            already_existing_mv.positions.len() == mv.positions.len()
-                        })
-                        .count()
-                        == 0
-                    {
-                        // no move has as many positions as this one
+                        .fold(false, |star_was_there, position| {
+                            star_was_there || game.field_from_position(position).star
+                        });
+                let mv_len = &mv.positions.len();
+                let mv_star = mv.positions.iter().fold(false, |star_was_there, position| {
+                    star_was_there || game.field_from_position(position).star
+                });
+                if existing_len < *mv_len {
+                    // insert mv as only mv
+                    hash_map.insert(
+                        game.blocks
+                            .get(&mv.positions.iter().next().unwrap())
+                            .unwrap(),
+                        vec![mv],
+                    );
+                } else if existing_len == *mv_len {
+                    if !existing_star && mv_star {
+                        // insert mv as only mv
                         hash_map.insert(
                             game.blocks
-                                .get(mv.positions.iter().next().unwrap())
+                                .get(&mv.positions.iter().next().unwrap())
                                 .unwrap(),
                             vec![mv],
                         );
-                    } else {
-                        // no move has less positions than this one
-                        if moves
+                    } else if (existing_star == mv_star)
+                        && moves
                             .iter()
-                            .filter(|already_existing_mv| {
-                                !already_existing_mv.positions.is_disjoint(&mv.positions)
-                            })
-                            .count()
-                            == 0
-                        {
-                            moves.push(mv);
-                        }
+                            .all(|existing_mv| existing_mv.positions.ne(&mv.positions))
+                    {
+                        moves.push(mv);
                     }
                 }
             } else {
+                // insert mv as only mv
                 hash_map.insert(
                     game.blocks
                         .get(&mv.positions.iter().next().unwrap())
@@ -144,23 +146,80 @@ impl<'a> Move<'a> {
         hash_map.into_values().flatten().collect()
     }
 
-    fn from_dice(
+    fn calling_from_dices(
         game: &'a Game,
         usable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
     ) -> Vec<Self> {
-        let color = usable_dice.color;
+        if let Some(number) = usable_dice.number {
+            if usable_dice.color != Color::Rainbow {
+                Self::from_dice(
+                    game,
+                    usable_dice,
+                    reachable_positions,
+                    &usable_dice.color,
+                    number,
+                )
+            } else {
+                COLORS.iter().fold(Vec::new(), |mut acc, color| {
+                    acc.extend(Self::from_dice(
+                        game,
+                        usable_dice,
+                        reachable_positions,
+                        color,
+                        number,
+                    ));
+                    acc
+                })
+            }
+        } else {
+            let mut moves = Vec::new();
+            if usable_dice.color != Color::Rainbow {
+                for number in 1..=5 {
+                    moves.extend(Self::from_dice(
+                        game,
+                        usable_dice,
+                        reachable_positions,
+                        &usable_dice.color,
+                        number,
+                    ));
+                }
+            } else {
+                for number in 1..=5 {
+                    moves = COLORS.iter().fold(moves, |mut acc, color| {
+                        acc.extend(Self::from_dice(
+                            game,
+                            usable_dice,
+                            reachable_positions,
+                            color,
+                            number,
+                        ));
+                        acc
+                    });
+                }
+            }
+            moves
+        }
+    }
+
+    fn from_dice(
+        game: &'a Game,
+        usable_dice: &'a DiceRoll,
+        reachable_positions: &Vec<Position>,
+        color: &Color,
+        number: u8,
+    ) -> Vec<Self> {
         reachable_positions
             .iter()
-            .filter(|position| game.field_from_position(position).color == color)
+            .filter(|position| game.field_from_position(position).color == *color)
             .fold(Vec::new(), |mut acc, position| {
                 acc.extend(Self::from_position(
                     game,
                     usable_dice,
                     *position,
                     HashSet::new(),
-                    usable_dice.number.unwrap(),
-                    &usable_dice.color,
+                    number,
+                    color,
                 ));
                 acc
             })
@@ -181,7 +240,7 @@ impl<'a> Move<'a> {
         }
         if number <= 1 {
             visited.insert(position);
-            return vec![Move::new(game, visited.into_iter().collect(), dice_roll)];
+            return vec![Move::new(visited.into_iter().collect(), dice_roll)];
         }
         visited.insert(position);
         visited
@@ -189,7 +248,7 @@ impl<'a> Move<'a> {
             .fold(HashSet::new(), |mut acc, position| {
                 acc.extend(position.get_neighbours().iter().filter(|position| {
                     !position.out_of_bounds()
-                        && game.field_from_position(position).color == dice_roll.color
+                        && game.field_from_position(position).color == *color
                         && !game.field_from_position(position).marked
                         && !visited.contains(&position)
                 }));
@@ -216,15 +275,14 @@ impl Field {
             color,
             star,
             marked: false,
-            reachable: false,
+            reachable: true,
         }
     }
 }
 
-#[derive(Debug, Clone)]
 pub struct DiceRoll {
-    color: Color,
-    number: Option<u8>,
+    pub color: Color,
+    pub number: Option<u8>,
 }
 
 impl DiceRoll {

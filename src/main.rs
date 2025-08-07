@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use console::Term;
 
 use crate::{
@@ -43,17 +45,16 @@ fn next_move(game: &Game, term: &Term) {
     if dices.is_empty() || !is_correct(&term) {
         return;
     }
-    // DEBUG
-    let usable_dices = dbg!(get_usable_dices(&dices, game));
-    Term::read_line(&term).unwrap();
+    let usable_dices = get_usable_dices(&dices, game);
 
     if usable_dices.len() == 0 {
         Term::read_line(&term).unwrap();
         return;
     }
     let moves = Move::from_dices(game, &usable_dices);
+
     for mv in &moves {
-        show_move(mv);
+        show_move(&game, mv);
         Term::read_line(&term).unwrap();
     }
 }
