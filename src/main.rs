@@ -51,7 +51,10 @@ fn next_move(game: &Game, term: &Term) {
         Term::read_line(&term).unwrap();
         return;
     }
+    let start = Instant::now();
     let moves = Move::from_dices(game, &usable_dices);
+    println!("{:?}", Instant::elapsed(&start));
+    Term::read_line(&term).unwrap();
 
     for mv in &moves {
         show_move(&game, mv);
