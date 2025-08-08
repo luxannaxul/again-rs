@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use console::Term;
 
 use crate::{
@@ -26,21 +24,47 @@ fn main() {
 }
 
 fn play_game(mut game: &mut Game) {
+    let mut dos = 0;
+    let mut max_dos = 0;
     let term = Term::stdout();
     while !game.is_over() {
         print_game(&game);
         if let Some(action) = menu(&term) {
             match action {
-                Action::NextMove => next_move(&mut game, &term),
-                Action::CloseColumns => close_columns(&mut game, &term),
-                Action::CloseColors => close_colors(game, &term),
+                Action::NextMove => {
+                    next_move(&mut game, &term);
+                    dos += 1;
+                }
+                Action::CloseColumns => {
+                    close_columns(&mut game, &term);
+                    dos += 1;
+                }
+                Action::CloseColors => {
+                    close_colors(game, &term);
+                    dos += 1;
+                }
+                Action::Undo => {
+                    if dos > 0 {
+                        game.undo();
+                        dos -= 1;
+                    }
+                }
+                Action::Redo => {
+                    if dos < max_dos {
+                        game.redo();
+                        dos += 1;
+                    }
+                }
             }
+        }
+        if dos > max_dos {
+            max_dos = dos;
         }
     }
     print_game(game);
 }
 
-fn next_move(game: &Game, term: &Term) {
+fn next_move(game: &mut Game, term: &Term) {
     let dices = get_dices(&term);
     if dices.is_empty() || !is_correct(&term) {
         return;
@@ -48,16 +72,12 @@ fn next_move(game: &Game, term: &Term) {
     let usable_dices = get_usable_dices(&dices, game);
 
     if usable_dices.len() == 0 {
-        Term::read_line(&term).unwrap();
+        Term::read_char(&term).unwrap();
         return;
     }
-    let start = Instant::now();
     let moves = Move::from_dices(game, &usable_dices);
-    println!("{:?}", Instant::elapsed(&start));
-    Term::read_line(&term).unwrap();
-
-    for mv in &moves {
-        show_move(&game, mv);
-        Term::read_line(&term).unwrap();
-    }
+    let best_move = Move::best_move(game, moves);
+    show_move(game, &best_move);
+    Term::read_char(&term).unwrap();
+    game.make_move(&best_move);
 }

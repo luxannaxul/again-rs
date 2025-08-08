@@ -12,7 +12,8 @@ pub const COLORS: [Color; 5] = [
 ];
 
 pub struct Game {
-    pub state: State,
+    state_index: usize,
+    states: Vec<State>,
     blocks: HashMap<Position, Block>,
 }
 
@@ -23,8 +24,27 @@ pub struct State {
     pub rainbows: u8,
 }
 
+impl Clone for State {
+    fn clone(&self) -> Self {
+        Self {
+            board: self.board.clone(),
+            closed_colors: self.closed_colors.clone(),
+            closed_columns: self.closed_columns.clone(),
+            rainbows: self.rainbows.clone(),
+        }
+    }
+}
+
 pub struct Board {
     fields: [[Field; 7]; 15],
+}
+
+impl Clone for Board {
+    fn clone(&self) -> Self {
+        Self {
+            fields: self.fields.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -55,7 +75,7 @@ impl Block {
     }
     fn size_calculator(game: &Game, position: &Position, size: u8) -> u8 {
         for color in COLORS {
-            if game.state.board.can_be_filled_with(
+            if game.get_state().board.can_be_filled_with(
                 position.clone(),
                 color,
                 size,
@@ -76,7 +96,7 @@ impl<'a> Move<'a> {
         }
     }
 
-    pub fn from_dices(game: &'a Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
+    pub fn from_dices(game: &Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
         let reachable_positions = &Position::get_reachable_positions(game);
         let all_moves = usable_dices
             .iter()
@@ -188,7 +208,7 @@ impl<'a> Move<'a> {
     }
 
     fn calling_from_dices(
-        game: &'a Game,
+        game: &Game,
         usable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
     ) -> Vec<Self> {
@@ -244,7 +264,7 @@ impl<'a> Move<'a> {
     }
 
     fn from_dice(
-        game: &'a Game,
+        game: &Game,
         usable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
         color: &Color,
@@ -268,7 +288,7 @@ impl<'a> Move<'a> {
 
     // TODO many ways for high numbers are found, improve performance!!!
     fn from_position(
-        game: &'a Game,
+        game: &Game,
         dice_roll: &'a DiceRoll,
         position: Position,
         mut visited: HashSet<Position>,
@@ -307,6 +327,26 @@ impl<'a> Move<'a> {
                 ));
                 acc
             })
+    }
+
+    pub(crate) fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>) -> Move<'a> {
+        let mut best_mv = moves.remove(0);
+        let mut quality = best_mv.quality(game);
+        for mv in moves {
+            let q = mv.quality(game);
+            if quality < q {
+                quality = q;
+                best_mv = mv;
+            }
+        }
+        best_mv
+    }
+
+    fn quality(&self, game: &mut Game) -> f64 {
+        game.make_move(self);
+        let quality = game.all_points() as f64;
+        game.undo();
+        quality
     }
 }
 
@@ -356,7 +396,9 @@ impl DiceRoll {
     pub fn is_valid(&self, game: &Game, reachable_positions: &Vec<Position>) -> bool {
         let color = self.color;
         if color == Color::Rainbow {
-            if game.state.rainbows == 0 || game.state.rainbows < 2 && self.number.is_none() {
+            if game.get_state().rainbows == 0
+                || game.get_state().rainbows < 2 && self.number.is_none()
+            {
                 return false;
             }
             let number = self.number;
@@ -376,7 +418,7 @@ impl DiceRoll {
                 .iter()
                 .filter(|position| game.get_field_u8(position.x, position.y).color == color)
                 .fold(false, |acc, position| {
-                    acc || game.state.board.can_be_filled_with(
+                    acc || game.get_state().board.can_be_filled_with(
                         *position,
                         color,
                         number,
@@ -384,7 +426,9 @@ impl DiceRoll {
                     )
                 })
         } else {
-            if game.state.rainbows == 0 || game.state.rainbows < 2 && self.color == Color::Rainbow {
+            if game.get_state().rainbows == 0
+                || game.get_state().rainbows < 2 && self.color == Color::Rainbow
+            {
                 return false;
             }
             let dices: [Self; 5] = [
@@ -438,7 +482,7 @@ impl Position {
     }
 
     pub fn get_reachable_positions(game: &Game) -> Vec<Self> {
-        let fields = &game.state.board.fields;
+        let fields = &game.get_state().board.fields;
         let mut positions = Vec::new();
         for x in 0..15 {
             for y in 0..7 {
@@ -479,7 +523,8 @@ pub enum Color {
 impl Game {
     pub fn new(board_color: Color) -> Self {
         let mut game = Game {
-            state: State::new(board_color),
+            state_index: 0,
+            states: vec![State::new(board_color)],
             blocks: HashMap::new(),
         };
         for x in 0..15 {
@@ -492,9 +537,26 @@ impl Game {
         game
     }
 
+    pub fn get_state(&self) -> &State {
+        &self.states[self.state_index]
+    }
+    pub fn get_mut_state(&mut self) -> &mut State {
+        &mut self.states[self.state_index]
+    }
+
+    pub fn make_move(&mut self, mv: &Move) {
+        self.do_move(self.get_state().clone());
+        self.get_mut_state().rainbows -= mv.dice_roll.rainbows_needed();
+        mv.positions.iter().for_each(|position| {
+            self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
+                true;
+        });
+        self.get_mut_state().board.update_reachable();
+    }
+
     pub fn is_over(&self) -> bool {
-        self.state.board.colors_finished().len() >= 2
-            || self.state.closed_colors.len() >= 2
+        self.get_state().board.colors_finished().len() >= 2
+            || self.get_state().closed_colors.len() >= 2
             || self.colors_closed_combined_geq_two()
     }
 
@@ -503,12 +565,12 @@ impl Game {
         points += self.get_star_points();
         points += self.get_color_points_sum() as i8;
         points += self.get_column_points_sum() as i8;
-        points += self.state.rainbows as i8;
+        points += self.get_state().rainbows as i8;
         points
     }
 
     pub fn get_field(&self, x: usize, y: usize) -> &Field {
-        &self.state.board.fields[x][y]
+        &self.get_state().board.fields[x][y]
     }
 
     pub fn field_from_position(&self, position: &Position) -> &Field {
@@ -518,7 +580,7 @@ impl Game {
     pub fn get_column_points(&self) -> [u8; 15] {
         let mut points = [0; 15];
         for column in 0..15 {
-            if self.state.board.column_finished(column) {
+            if self.get_state().board.column_finished(column) {
                 points[column as usize] = self.points_from_column(column);
             }
         }
@@ -526,7 +588,7 @@ impl Game {
     }
 
     pub fn get_color_points(&self, color: &Color) -> u8 {
-        if self.state.board.color_finished(color) {
+        if self.get_state().board.color_finished(color) {
             self.points_from_color(color)
         } else {
             0
@@ -536,7 +598,7 @@ impl Game {
     pub fn get_color_points_sum(&self) -> u8 {
         let mut points = 0;
         for color in COLORS {
-            if self.state.board.color_finished(&color) {
+            if self.get_state().board.color_finished(&color) {
                 points += self.points_from_color(&color);
             }
         }
@@ -545,7 +607,7 @@ impl Game {
 
     pub fn get_star_points(&self) -> i8 {
         let mut points = 0;
-        let fields = self.state.board.fields;
+        let fields = self.get_state().board.fields;
         for x in 0..15 {
             for y in 0..7 {
                 let field = fields[x][y];
@@ -558,13 +620,14 @@ impl Game {
     }
 
     fn get_field_u8(&self, x: u8, y: u8) -> &Field {
-        &self.state.board.fields[x as usize][y as usize]
+        &self.get_state().board.fields[x as usize][y as usize]
     }
 
     fn colors_closed_combined_geq_two(&self) -> bool {
         let mut colors_closed_combined = 0;
         for color in COLORS {
-            if self.state.closed_colors.contains(&color) || self.state.board.color_finished(&color)
+            if self.get_state().closed_colors.contains(&color)
+                || self.get_state().board.color_finished(&color)
             {
                 colors_closed_combined += 1;
             }
@@ -573,7 +636,7 @@ impl Game {
     }
 
     fn points_from_color(&self, color: &Color) -> u8 {
-        if self.state.closed_colors.contains(color) {
+        if self.get_state().closed_colors.contains(color) {
             3
         } else {
             5
@@ -583,7 +646,7 @@ impl Game {
     fn get_column_points_sum(&self) -> u8 {
         let mut points = 0;
         for column in 0..15 {
-            if self.state.board.column_finished(column) {
+            if self.get_state().board.column_finished(column) {
                 points += self.points_from_column(column);
             }
         }
@@ -591,7 +654,7 @@ impl Game {
     }
 
     fn points_from_column(&self, column: u8) -> u8 {
-        if self.state.closed_columns.contains(&column) {
+        if self.get_state().closed_columns.contains(&column) {
             // closed
             match column {
                 0 => 3,
@@ -633,6 +696,23 @@ impl Game {
             }
         }
     }
+
+    fn do_move(&mut self, clone: State) {
+        self.state_index += 1;
+        self.states.insert(self.state_index, clone);
+    }
+
+    pub fn redo(&mut self) {
+        if self.state_index < self.states.len() - 1 {
+            self.state_index += 1;
+        }
+    }
+
+    pub fn undo(&mut self) {
+        if self.state_index > 0 {
+            self.state_index -= 1;
+        }
+    }
 }
 
 impl State {
@@ -654,10 +734,7 @@ impl Board {
             },
             _ => panic!("invalid Board Color"),
         };
-        // set H as reachable
-        for y in 0..7 {
-            board.fields[7][y].reachable = true;
-        }
+        board.update_reachable();
         board
     }
 
@@ -721,5 +798,24 @@ impl Board {
             .fold(false, |acc, position| {
                 acc || self.can_be_filled_with(position, color, number - 1, visited)
             })
+    }
+
+    fn update_reachable(&mut self) {
+        for x in 0..15 {
+            for y in 0..7 {
+                self.fields[x as usize][y as usize].reachable =
+                    self.is_position_reachable(Position::new(x, y));
+            }
+        }
+    }
+
+    fn is_position_reachable(&self, pos: Position) -> bool {
+        (pos.x == 7 && !self.fields[pos.x as usize][pos.y as usize].marked)
+            || (!self.fields[pos.x as usize][pos.y as usize].marked
+                && pos
+                    .get_neighbours()
+                    .iter()
+                    .filter(|pos| !pos.out_of_bounds())
+                    .any(|pos| self.fields[pos.x as usize][pos.y as usize].marked))
     }
 }

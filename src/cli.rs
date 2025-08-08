@@ -46,12 +46,16 @@ pub enum Action {
     NextMove,
     CloseColumns,
     CloseColors,
+    Undo,
+    Redo,
 }
 
 pub fn menu(term: &Term) -> Option<Action> {
     println_rgb("1 => Next Move", &&RGB::cyan());
     println_rgb("2 => Close Columns", &&RGB::cyan());
     println_rgb("3 => Close Colors", &&RGB::cyan());
+    println_rgb("4 => Undo", &&RGB::cyan());
+    println_rgb("5 => Redo", &&RGB::cyan());
     let input = Term::read_char(&term).unwrap();
     term.clear_last_lines(3).unwrap();
     if input == '1' {
@@ -63,10 +67,16 @@ pub fn menu(term: &Term) -> Option<Action> {
     if input == '3' {
         return Some(Action::CloseColors);
     }
+    if input == '4' {
+        return Some(Action::Undo);
+    }
+    if input == '5' {
+        return Some(Action::Redo);
+    }
     None
 }
 
-pub fn get_usable_dices<'a>(all_dices: &'a Vec<DiceRoll>, game: &Game) -> Vec<&'a DiceRoll> {
+pub fn get_usable_dices<'a>(all_dices: &'a Vec<DiceRoll>, game: &mut Game) -> Vec<&'a DiceRoll> {
     let reachable_positions = &Position::get_reachable_positions(game);
     let usable_dices = all_dices.iter().fold(Vec::new(), |mut acc, dice| {
         if dice.is_valid(game, reachable_positions) {
@@ -112,7 +122,7 @@ pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
 pub fn is_correct(term: &Term) -> bool {
     println_rgb("confirm with c..", &RGB::cyan());
     let input = Term::read_char(&term).unwrap();
-    term.clear_last_lines(2).unwrap();
+    term.clear_last_lines(1).unwrap();
     input == 'c'
 }
 
@@ -177,7 +187,7 @@ pub fn close_columns(game: &mut Game, term: &Term) {
     if is_correct(&term) {
         for i in 0..15 {
             if input.contains((i + 'a' as u8) as char) {
-                game.state.closed_columns.insert(i);
+                game.get_mut_state().closed_columns.insert(i);
             }
         }
     }
@@ -190,7 +200,7 @@ pub fn close_colors(game: &mut Game, term: &Term) {
         if is_correct(&term) {
             for i in 0..5 {
                 if colors[i] {
-                    game.state.closed_colors.insert(COLORS[i]);
+                    game.get_mut_state().closed_colors.insert(COLORS[i]);
                 }
             }
         }
@@ -254,7 +264,7 @@ pub fn print_game(game: &Game) {
     print_game_mv(game, &Move::new(HashSet::new(), &DiceRoll::dummy()));
 }
 
-pub fn show_move(game: &Game, mv: &Move) {
+pub fn show_move(game: &mut Game, mv: &Move) {
     print_game_mv(game, mv);
 }
 
@@ -354,15 +364,15 @@ fn print_rainbows(game: &Game) {
         &RGB::light_green(),
         &RGB::green(),
     ];
-    let rainbows = game.state.rainbows;
+    let rainbows = game.get_state().rainbows;
     println_rgb(&rainbows.to_string(), rainbow_colors[rainbows as usize]);
 }
 
 fn print_header(game: &Game) {
     for i in 0..15 {
         let c = ('a' as u8 + i) as char;
-        if game.state.board.column_finished(i) {
-            if game.state.closed_columns.contains(&i) {
+        if game.get_state().board.column_finished(i) {
+            if game.get_state().closed_columns.contains(&i) {
                 print!(
                     "{}",
                     c.to_string()
@@ -387,7 +397,7 @@ fn print_header(game: &Game) {
                 )
             }
         } else {
-            if game.state.closed_columns.contains(&i) {
+            if game.get_state().closed_columns.contains(&i) {
                 print!(
                     "{}",
                     c.to_string()
@@ -415,7 +425,7 @@ fn print_header(game: &Game) {
 
 fn print_color_points(game: &Game, color: &Color) {
     print!(" ");
-    if game.state.closed_colors.contains(color) {
+    if game.get_state().closed_colors.contains(color) {
         println!(
             "{}",
             &game
