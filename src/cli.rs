@@ -111,9 +111,9 @@ pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
 
 pub fn is_correct(term: &Term) -> bool {
     println_rgb("confirm with c..", &RGB::cyan());
-    let input = Term::read_line(&term).unwrap();
+    let input = Term::read_char(&term).unwrap();
     term.clear_last_lines(2).unwrap();
-    input == "c"
+    input == 'c'
 }
 
 fn get_numbers(term: &Term) -> [bool; 6] {
