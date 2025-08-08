@@ -89,61 +89,102 @@ impl<'a> Move<'a> {
                 acc
             });
         // hash map for filtering only the biggest moves containing stars for one block
-        let mut hash_map: HashMap<&Block, Vec<Move>> = HashMap::new();
+        let mut hash_map: HashMap<&Block, HashMap<u8, Vec<Move>>> = HashMap::new();
         all_moves.into_iter().for_each(|mv| {
+            let rainbows = mv.dice_roll.rainbows_needed();
             let block = game
                 .blocks
                 .get(&mv.positions.iter().next().unwrap())
                 .unwrap();
-            if let Some(moves) = hash_map.get_mut(block) {
-                let existing_len = moves[0].positions.len();
-                let existing_star =
-                    moves[0]
-                        .positions
-                        .iter()
-                        .fold(false, |star_was_there, position| {
-                            star_was_there || game.field_from_position(position).star
-                        });
-                let mv_len = &mv.positions.len();
-                let mv_star = mv.positions.iter().fold(false, |star_was_there, position| {
-                    star_was_there || game.field_from_position(position).star
-                });
-                if existing_len < *mv_len {
-                    // insert mv as only mv
-                    hash_map.insert(
-                        game.blocks
-                            .get(&mv.positions.iter().next().unwrap())
-                            .unwrap(),
-                        vec![mv],
-                    );
-                } else if existing_len == *mv_len {
-                    if !existing_star && mv_star {
-                        // insert mv as only mv
-                        hash_map.insert(
-                            game.blocks
-                                .get(&mv.positions.iter().next().unwrap())
-                                .unwrap(),
-                            vec![mv],
-                        );
-                    } else if (existing_star == mv_star)
-                        && moves
+            if let Some(moves_array) = hash_map.get_mut(block) {
+                if let Some(moves) = moves_array.get_mut(&rainbows) {
+                    let existing_len = moves[0].positions.len();
+                    let existing_star =
+                        moves[0]
+                            .positions
                             .iter()
-                            .all(|existing_mv| existing_mv.positions.ne(&mv.positions))
-                    {
+                            .fold(false, |star_was_there, position| {
+                                star_was_there || game.field_from_position(position).star
+                            });
+                    let mv_len = &mv.positions.len();
+                    let mv_star = mv.positions.iter().fold(false, |star_was_there, position| {
+                        star_was_there || game.field_from_position(position).star
+                    });
+                    if existing_len < *mv_len {
+                        // insert mv as only mv
+                        moves.clear();
                         moves.push(mv);
+                    } else if existing_len == *mv_len {
+                        if !existing_star && mv_star {
+                            // insert mv as only mv
+                            moves.clear();
+                            moves.push(mv);
+                        } else if (existing_star == mv_star)
+                            && moves
+                                .iter()
+                                .all(|existing_mv| existing_mv.positions.ne(&mv.positions))
+                        {
+                            moves.push(mv);
+                        }
                     }
+                } else {
+                    moves_array.insert(rainbows, vec![mv]);
                 }
             } else {
                 // insert mv as only mv
-                hash_map.insert(
-                    game.blocks
-                        .get(&mv.positions.iter().next().unwrap())
-                        .unwrap(),
-                    vec![mv],
-                );
+                hash_map.insert(block, HashMap::new());
+                hash_map.get_mut(block).unwrap().insert(rainbows, vec![mv]);
             }
         });
-        hash_map.into_values().flatten().collect()
+        // TODO filter for equal moves in lower rainbow costs
+        let mut zero_rainbows: Vec<Move> = hash_map
+            .values_mut()
+            .filter(|x| x.get(&0).is_some())
+            .map(|x| x.remove(&0).unwrap())
+            .flatten()
+            .collect();
+        let mut one_rainbow: Vec<Move> = hash_map
+            .values_mut()
+            .filter(|x| x.get(&1).is_some())
+            .map(|x| x.remove(&1).unwrap())
+            .flatten()
+            .collect();
+        // one rainbow filtering for moves which are not contained in zero rainbows
+        one_rainbow = one_rainbow
+            .into_iter()
+            .filter(|mv| {
+                zero_rainbows
+                    .iter()
+                    .map(|mv2| &mv2.positions)
+                    .all(|positions| positions.ne(&mv.positions))
+            })
+            .collect();
+        // two rainbows filtering for moves which are not contained in lower rainbows
+        let mut two_rainbows: Vec<Move> = hash_map
+            .values_mut()
+            .filter(|x| x.get(&2).is_some())
+            .map(|x| x.remove(&2).unwrap())
+            .flatten()
+            .collect();
+        two_rainbows = two_rainbows
+            .into_iter()
+            .filter(|mv| {
+                zero_rainbows
+                    .iter()
+                    .map(|mv2| &mv2.positions)
+                    .all(|positions| positions.ne(&mv.positions))
+                    && one_rainbow
+                        .iter()
+                        .map(|mv2| &mv2.positions)
+                        .all(|positions| positions.ne(&mv.positions))
+            })
+            .collect();
+        // combining all different rainbow costs into zero rainbows
+        zero_rainbows.extend({
+            one_rainbow.extend(two_rainbows);
+            one_rainbow
+        });
+        zero_rainbows
     }
 
     fn calling_from_dices(
@@ -361,6 +402,17 @@ impl DiceRoll {
 
     pub fn dummy() -> Self {
         Self::from_indices(5, 5)
+    }
+
+    fn rainbows_needed(&self) -> u8 {
+        let mut rainbows = 0;
+        if self.color == Color::Rainbow {
+            rainbows += 1;
+        }
+        if self.number.is_none() {
+            rainbows += 1;
+        }
+        rainbows
     }
 }
 
