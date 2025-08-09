@@ -7,3 +7,6 @@ edition = "2024"
 clearscreen = "4.0.2"
 colored = "3.0.0"
 console = "0.16.0"
+
+[profile.test]
+opt-level = 3

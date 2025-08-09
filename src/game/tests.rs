@@ -115,7 +115,6 @@ fn point_calculations() {
 }
 
 #[test]
-#[ignore]
 fn best_move_rainbow() {
     let board_color = &Color::Rainbow;
     let mut game = Game::new(board_color);
@@ -152,7 +151,6 @@ fn best_move_rainbow() {
 }
 
 #[test]
-#[ignore]
 fn best_move_green() {
     let board_color = &Color::Green;
     let mut game = Game::new(board_color);
@@ -189,7 +187,6 @@ fn best_move_green() {
 }
 
 #[test]
-#[ignore]
 fn best_move_blue() {
     let board_color = &Color::Blue;
     let mut game = Game::new(board_color);
@@ -226,7 +223,6 @@ fn best_move_blue() {
 }
 
 #[test]
-#[ignore]
 fn best_move_red() {
     let board_color = &Color::Red;
     let mut game = Game::new(board_color);
