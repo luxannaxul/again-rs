@@ -1,7 +1,24 @@
 use crate::game::{Color, Field};
 
+const RAINBOW_FIELD: &'static str = "gggyyyyGbbbOyyyogYgYyoorBbooggBgrgggGrrryyoggbrrgoObbggyyoRbroooorbbooorrrrrBbRrrryYoRbbbOyybbbbryyyggGoo";
+const RED_FIELD: &'static str = "gGooOrrrYbbbbbrrooygGbyyyGooOrBbbRggByrrrogoobbrrrggOoRyggggbrrbbbobboyyyyBoyggboogbooYRryyyYgyyygggorrry";
+const BLUE_FIELD: &'static str = "rrggyyYggrrrrooOrrBbGyggRgYroobOobgggroggggGybbooogrrooooBbygbbrrrbBbbObyyGggYyrbbyyybboybyyyyRoooRyyborr";
+const GREEN_FIELD: &'static str = "OgbbrrrgggYyyrrggggrygRggryyrybboGyyGbrrrrooybooooggbbbboRoobROrboooBYoorYOrrrrbbbyyyoBgggyyyyGByyooggbbb";
+
 pub fn rainbow_field() -> [[Field; 7]; 15] {
     field(RAINBOW_FIELD)
+}
+
+pub fn red_field() -> [[Field; 7]; 15] {
+    field(RED_FIELD)
+}
+
+pub fn blue_field() -> [[Field; 7]; 15] {
+    field(BLUE_FIELD)
+}
+
+pub fn green_field() -> [[Field; 7]; 15] {
+    field(GREEN_FIELD)
 }
 
 fn field(string: &str) -> [[Field; 7]; 15] {
@@ -66,5 +83,3 @@ fn field(string: &str) -> [[Field; 7]; 15] {
     }
     field
 }
-
-const RAINBOW_FIELD: &'static str = "gggyyyyGbbbOyyyogYgYyoorBbooggBgrgggGrrryyoggbrrgoObbggyyoRbroooorbbooorrrrrBbRrrryYoRbbbOyybbbbryyyggGoo";

@@ -558,7 +558,7 @@ pub(crate) enum Color {
 }
 impl Color {
     pub(crate) fn is_valid_board_color(&self) -> bool {
-        *self == Self::Rainbow
+        *self == Self::Rainbow || *self == Self::Blue || *self == Self::Red || *self == Self::Green
     }
 }
 
@@ -756,7 +756,16 @@ impl Board {
             Color::Rainbow => Self {
                 fields: predefined_fields::rainbow_field(),
             },
-            _ => panic!("invalid Board Color"),
+            Color::Red => Self {
+                fields: predefined_fields::red_field(),
+            },
+            Color::Blue => Self {
+                fields: predefined_fields::blue_field(),
+            },
+            Color::Green => Self {
+                fields: predefined_fields::green_field(),
+            },
+            _ => unreachable!(),
         };
         board.update_reachable();
         board
