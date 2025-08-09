@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position, get_usable_dices};
+use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position, get_useable_dices};
 use colored::Colorize;
 use console::Term;
 
@@ -290,7 +290,6 @@ fn print_game_mv(game: &Game, mv: &Move) {
     if mv.positions.len() != 0 {
         print_colors(dice_rool_print_color(mv.dice_roll));
         print_numbers(dice_roll_print_number(mv.dice_roll));
-        println!();
     }
 }
 
@@ -530,7 +529,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term) {
     if dices.is_empty() {
         return;
     }
-    let usable_dices = get_usable_dices(dices.iter(), game);
+    let usable_dices = get_useable_dices(dices.iter(), game);
 
     if usable_dices.len() == 0 {
         println_rgb("You can't make any move", &RGB::light_lilac());

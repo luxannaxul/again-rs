@@ -9,9 +9,6 @@ use crate::{
 
 mod cli;
 mod game;
-mod predefined_fields;
-#[cfg(test)]
-mod predefined_fields_tests;
 
 fn main() {
     play_game();

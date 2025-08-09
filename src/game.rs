@@ -1,5 +1,7 @@
-use crate::predefined_fields;
 use std::collections::{HashMap, HashSet};
+
+#[cfg(test)]
+mod tests;
 
 const COMPUTATION_DEPTH: u8 = 4;
 const MAX_COMPONENT_SIZE: u8 = 6;
@@ -55,6 +57,7 @@ pub struct Field {
     pub reachable: bool,
 }
 
+#[derive(Debug)]
 pub struct Move<'a> {
     pub positions: HashSet<Position>,
     pub dice_roll: &'a DiceRoll,
@@ -96,14 +99,14 @@ impl<'a> Move<'a> {
         }
     }
 
-    pub fn from_dices(game: &Game, usable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
+    pub fn from_dices(game: &Game, useable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
         let reachable_positions = &Position::get_reachable_positions(game);
-        let all_moves = usable_dices
+        let all_moves = useable_dices
             .iter()
-            .fold(Vec::new(), |mut acc, usable_dice| {
-                acc.extend(Self::calling_from_dices(
+            .fold(Vec::new(), |mut acc, useable_dice| {
+                acc.extend(Self::calling_from_dice(
                     game,
-                    usable_dice,
+                    useable_dice,
                     reachable_positions,
                 ));
                 acc
@@ -206,25 +209,25 @@ impl<'a> Move<'a> {
         zero_rainbows
     }
 
-    fn calling_from_dices(
+    fn calling_from_dice(
         game: &Game,
-        usable_dice: &'a DiceRoll,
+        useable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
     ) -> Vec<Self> {
-        if let Some(number) = usable_dice.number {
-            if usable_dice.color != Color::Rainbow {
+        if let Some(number) = useable_dice.number {
+            if useable_dice.color != Color::Rainbow {
                 Self::from_dice(
                     game,
-                    usable_dice,
+                    useable_dice,
                     reachable_positions,
-                    &usable_dice.color,
+                    &useable_dice.color,
                     number,
                 )
             } else {
                 COLORS.iter().fold(Vec::new(), |mut acc, color| {
                     acc.extend(Self::from_dice(
                         game,
-                        usable_dice,
+                        useable_dice,
                         reachable_positions,
                         color,
                         number,
@@ -234,13 +237,13 @@ impl<'a> Move<'a> {
             }
         } else {
             let mut moves = Vec::new();
-            if usable_dice.color != Color::Rainbow {
+            if useable_dice.color != Color::Rainbow {
                 for number in 1..=5 {
                     moves.extend(Self::from_dice(
                         game,
-                        usable_dice,
+                        useable_dice,
                         reachable_positions,
-                        &usable_dice.color,
+                        &useable_dice.color,
                         number,
                     ));
                 }
@@ -249,7 +252,7 @@ impl<'a> Move<'a> {
                     moves = COLORS.iter().fold(moves, |mut acc, color| {
                         acc.extend(Self::from_dice(
                             game,
-                            usable_dice,
+                            useable_dice,
                             reachable_positions,
                             color,
                             number,
@@ -264,7 +267,7 @@ impl<'a> Move<'a> {
 
     fn from_dice(
         game: &Game,
-        usable_dice: &'a DiceRoll,
+        useable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
         color: &Color,
         number: u8,
@@ -275,7 +278,7 @@ impl<'a> Move<'a> {
             .fold(Vec::new(), |mut acc, position| {
                 acc.extend(Self::from_position(
                     game,
-                    usable_dice,
+                    useable_dice,
                     *position,
                     HashSet::new(),
                     number,
@@ -353,8 +356,8 @@ impl<'a> Move<'a> {
             quality = game.all_points() as f64;
         } else {
             game.make_move(self);
-            let usable_dices = get_usable_dices(ALL_DICE_ROLLS.iter(), game);
-            let moves = Move::from_dices(game, &usable_dices);
+            let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), game);
+            let moves = Move::from_dices(game, &useable_dices);
             if moves.is_empty() {
                 quality = game.all_points() as f64;
             } else {
@@ -373,18 +376,18 @@ impl<'a> Move<'a> {
     }
 }
 
-pub(crate) fn get_usable_dices<'a>(
+pub(crate) fn get_useable_dices<'a>(
     iter: std::slice::Iter<'a, DiceRoll>,
-    game: &mut Game,
+    game: &Game,
 ) -> Vec<&'a DiceRoll> {
     let reachable_positions = &Position::get_reachable_positions(game);
-    let usable_dices = iter.fold(Vec::new(), |mut acc, dice| {
+    let useable_dices = iter.fold(Vec::new(), |mut acc, dice| {
         if dice.is_valid(game, reachable_positions) {
             acc.push(dice);
         }
         acc
     });
-    usable_dices
+    useable_dices
 }
 
 impl Field {
@@ -398,6 +401,7 @@ impl Field {
     }
 }
 
+#[derive(Debug)]
 pub struct DiceRoll {
     pub color: Color,
     pub number: Option<u8>,
@@ -754,16 +758,16 @@ impl Board {
     fn new(color: &Color) -> Self {
         let mut board = match color {
             Color::Rainbow => Self {
-                fields: predefined_fields::rainbow_field(),
+                fields: rainbow_field(),
             },
             Color::Red => Self {
-                fields: predefined_fields::red_field(),
+                fields: red_field(),
             },
             Color::Blue => Self {
-                fields: predefined_fields::blue_field(),
+                fields: blue_field(),
             },
             Color::Green => Self {
-                fields: predefined_fields::green_field(),
+                fields: green_field(),
             },
             _ => unreachable!(),
         };
@@ -999,3 +1003,87 @@ const ALL_DICE_ROLLS: [DiceRoll; 36] = [
         number: None,
     },
 ];
+
+const RAINBOW_FIELD: &'static str = "gggyyyyGbbbOyyyogYgYyoorBbooggBgrgggGrrryyoggbrrgoObbggyyoRbroooorbbooorrrrrBbRrrryYoRbbbOyybbbbryyyggGoo";
+const RED_FIELD: &'static str = "gGooOrrrYbbbbbrrooygGbyyyGooOrBbbRggByrrrogoobbrrrggOoRyggggbrrbbbobboyyyyBoyggboogbooYRryyyYgyyygggorrry";
+const BLUE_FIELD: &'static str = "rrggyyYggrrrrooOrrBbGyggRgYroobOobgggroggggGybbooogrrooooBbygbbrrrbBbbObyyGggYyrbbyyybboybyyyyRoooRyyborr";
+const GREEN_FIELD: &'static str = "OgbbrrrgggYyyrrggggrygRggryyrybboGyyGbrrrrooybooooggbbbboRoobROrboooBYoorYOrrrrbbbyyyoBgggyyyyGByyooggbbb";
+
+pub fn rainbow_field() -> [[Field; 7]; 15] {
+    field(RAINBOW_FIELD)
+}
+
+pub fn red_field() -> [[Field; 7]; 15] {
+    field(RED_FIELD)
+}
+
+pub fn blue_field() -> [[Field; 7]; 15] {
+    field(BLUE_FIELD)
+}
+
+pub fn green_field() -> [[Field; 7]; 15] {
+    field(GREEN_FIELD)
+}
+
+fn field(string: &str) -> [[Field; 7]; 15] {
+    let mut chars_iter = string.chars();
+    let mut field: [[Field; 7]; 15] = [[Field {
+        color: Color::Rainbow,
+        star: false,
+        marked: false,
+        reachable: false,
+    }; 7]; 15];
+    for y in 0..7 {
+        for x in 0..15 {
+            if let Some(c) = chars_iter.next() {
+                let color;
+                let star;
+                match c {
+                    'g' => {
+                        color = Color::Green;
+                        star = false
+                    }
+                    'G' => {
+                        color = Color::Green;
+                        star = true;
+                    }
+                    'y' => {
+                        color = Color::Yellow;
+                        star = false;
+                    }
+                    'Y' => {
+                        color = Color::Yellow;
+                        star = true;
+                    }
+                    'b' => {
+                        color = Color::Blue;
+                        star = false;
+                    }
+                    'B' => {
+                        color = Color::Blue;
+                        star = true;
+                    }
+                    'r' => {
+                        color = Color::Red;
+                        star = false;
+                    }
+                    'R' => {
+                        color = Color::Red;
+                        star = true;
+                    }
+                    'o' => {
+                        color = Color::Orange;
+                        star = false;
+                    }
+                    'O' => {
+                        color = Color::Orange;
+                        star = true;
+                    }
+                    _ => panic!("invalid string for field"),
+                }
+                field[x][y] = Field::new(color, star)
+            }
+        }
+    }
+    field
+}
