@@ -4,6 +4,8 @@ use crate::game::{
     ALL_DICE_ROLLS, COLORS, Color, DiceRoll, Game, Move, Position, get_useable_dices,
 };
 
+const DEPTH: u8 = 4;
+
 mod correct;
 
 #[test]
@@ -121,11 +123,11 @@ fn best_move_rainbow() {
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
     let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
     let moves = Move::from_dices(&game, &useable_dices);
-    let best_move_opt = Move::best_move(&mut game, moves);
+    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
     let correct_useable_dices =
         correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
     let correct_moves = correct::Move::from_dices(&correct, &correct_useable_dices);
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves);
+    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
     if let Some(best_move) = best_move_opt {
         assert!(correct_best_move_opt.is_some());
         let correct_best_move = correct_best_move_opt.unwrap();
@@ -157,11 +159,11 @@ fn best_move_green() {
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
     let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
     let moves = Move::from_dices(&game, &useable_dices);
-    let best_move_opt = Move::best_move(&mut game, moves);
+    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
     let correct_useable_dices =
         correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
     let correct_moves = correct::Move::from_dices(&correct, &correct_useable_dices);
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves);
+    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
     if let Some(best_move) = best_move_opt {
         assert!(correct_best_move_opt.is_some());
         let correct_best_move = correct_best_move_opt.unwrap();
@@ -193,11 +195,11 @@ fn best_move_blue() {
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
     let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
     let moves = Move::from_dices(&game, &useable_dices);
-    let best_move_opt = Move::best_move(&mut game, moves);
+    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
     let correct_useable_dices =
         correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
     let correct_moves = correct::Move::from_dices(&correct, &correct_useable_dices);
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves);
+    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
     if let Some(best_move) = best_move_opt {
         assert!(correct_best_move_opt.is_some());
         let correct_best_move = correct_best_move_opt.unwrap();
@@ -229,11 +231,11 @@ fn best_move_red() {
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
     let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
     let moves = Move::from_dices(&game, &useable_dices);
-    let best_move_opt = Move::best_move(&mut game, moves);
+    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
     let correct_useable_dices =
         correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
     let correct_moves = correct::Move::from_dices(&correct, &correct_useable_dices);
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves);
+    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
     if let Some(best_move) = best_move_opt {
         assert!(correct_best_move_opt.is_some());
         let correct_best_move = correct_best_move_opt.unwrap();

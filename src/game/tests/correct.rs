@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 
-const COMPUTATION_DEPTH: u8 = 4;
 const MAX_COMPONENT_SIZE: u8 = 6;
 
 pub const COLORS: [Color; 5] = [
@@ -327,19 +326,22 @@ impl<'a> Move<'a> {
             })
     }
 
-    pub(crate) fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>) -> Option<Move<'a>> {
+    pub(crate) fn best_move(
+        game: &mut Game,
+        mut moves: Vec<Move<'a>>,
+        depth: u8,
+    ) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(0);
-        let mut quality = best_mv.quality(game, COMPUTATION_DEPTH);
+        let mut quality = best_mv.quality(game, depth);
         for mv in moves {
-            let q = mv.quality(game, COMPUTATION_DEPTH);
+            let q = mv.quality(game, depth);
             if quality < q {
                 quality = q;
                 best_mv = mv;
             }
         }
         // if not making a move is better
-        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, COMPUTATION_DEPTH)
-        {
+        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, depth) {
             None
         } else {
             Some(best_mv)
@@ -348,16 +350,15 @@ impl<'a> Move<'a> {
 
     fn quality(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
+        game.make_move(self);
         if depth == 0 {
-            game.make_move(self);
             quality = game.all_points() as f64;
         } else {
-            game.make_move(self);
             let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), game);
-            let moves = Move::from_dices(game, &useable_dices);
-            if moves.is_empty() {
+            if useable_dices.is_empty() {
                 quality = game.all_points() as f64;
             } else {
+                let moves = Move::from_dices(game, &useable_dices);
                 let len = moves.len() as f64;
                 quality = moves
                     .iter()

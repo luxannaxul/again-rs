@@ -11,10 +11,10 @@ mod cli;
 mod game;
 
 fn main() {
-    play_game();
+    play_game(4);
 }
 
-fn play_game() {
+fn play_game(depth: u8) {
     'play_game: loop {
         let term = Term::stdout();
         let board_color = get_board_color(&term);
@@ -31,7 +31,7 @@ fn play_game() {
             }
             if let Some(action) = menu(&term) {
                 match action {
-                    Action::NextMove => next_move(&mut game, &term),
+                    Action::NextMove => next_move(&mut game, &term, depth),
                     Action::CloseColumns => close_columns(&mut game, &term),
                     Action::CloseColors => close_colors(&mut game, &term),
                     Action::Undo => {

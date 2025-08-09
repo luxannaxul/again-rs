@@ -524,7 +524,7 @@ fn is_correct(term: &Term) -> bool {
     c == 'c'
 }
 
-pub(crate) fn next_move(game: &mut Game, term: &Term) {
+pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
     let dices = get_dices(&term);
     if dices.is_empty() {
         return;
@@ -537,7 +537,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term) {
         return;
     }
     let moves = Move::from_dices(game, &usable_dices);
-    if let Some(best_move) = Move::best_move(game, moves) {
+    if let Some(best_move) = Move::best_move(game, moves, depth) {
         show_move(game, &best_move);
         Term::read_char(&term).unwrap();
         game.make_move(&best_move);
