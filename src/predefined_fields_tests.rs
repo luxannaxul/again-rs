@@ -1,4 +1,7 @@
-use crate::{Color, game::Field, predefined_fields::rainbow_field};
+use crate::{
+    game::{Color, Field},
+    predefined_fields::rainbow_field,
+};
 
 #[test]
 fn rainbow_field_stars() {

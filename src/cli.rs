@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position};
+use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position, get_usable_dices};
 use colored::Colorize;
 use console::Term;
 
@@ -47,7 +47,6 @@ pub enum Action {
     CloseColumns,
     CloseColors,
     Undo,
-    Redo,
 }
 
 pub fn menu(term: &Term) -> Option<Action> {
@@ -55,9 +54,8 @@ pub fn menu(term: &Term) -> Option<Action> {
     println_rgb("2 => Close Columns", &&RGB::cyan());
     println_rgb("3 => Close Colors", &&RGB::cyan());
     println_rgb("4 => Undo", &&RGB::cyan());
-    println_rgb("5 => Redo", &&RGB::cyan());
     let input = Term::read_char(&term).unwrap();
-    term.clear_last_lines(3).unwrap();
+    term.clear_last_lines(4).unwrap();
     if input == '1' {
         return Some(Action::NextMove);
     }
@@ -70,25 +68,19 @@ pub fn menu(term: &Term) -> Option<Action> {
     if input == '4' {
         return Some(Action::Undo);
     }
-    if input == '5' {
-        return Some(Action::Redo);
-    }
     None
 }
 
-pub fn get_usable_dices<'a>(all_dices: &'a Vec<DiceRoll>, game: &mut Game) -> Vec<&'a DiceRoll> {
-    let reachable_positions = &Position::get_reachable_positions(game);
-    let usable_dices = all_dices.iter().fold(Vec::new(), |mut acc, dice| {
-        if dice.is_valid(game, reachable_positions) {
-            acc.push(dice);
-        }
-        acc
-    });
-    if usable_dices.len() == 0 {
-        println_rgb("You can't make any move", &RGB::light_lilac());
-    }
-    usable_dices
-}
+// pub fn get_usable_dices<'a>(all_dices: &'a Vec<DiceRoll>, game: &mut Game) -> Vec<&'a DiceRoll> {
+//     let reachable_positions = &Position::get_reachable_positions(game);
+//     let usable_dices = all_dices.iter().fold(Vec::new(), |mut acc, dice| {
+//         if dice.is_valid(game, reachable_positions) {
+//             acc.push(dice);
+//         }
+//         acc
+//     });
+//     usable_dices
+// }
 
 pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
     let colors = get_colors(term);
@@ -119,13 +111,6 @@ pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
     }
 }
 
-pub fn is_correct(term: &Term) -> bool {
-    println_rgb("confirm with c..", &RGB::cyan());
-    let input = Term::read_char(&term).unwrap();
-    term.clear_last_lines(1).unwrap();
-    input == 'c'
-}
-
 fn get_numbers(term: &Term) -> [bool; 6] {
     println_rgb("1..=5, ?..", &RGB::cyan());
     let input = Term::read_line(&term).unwrap();
@@ -140,12 +125,12 @@ fn get_numbers(term: &Term) -> [bool; 6] {
     ]
 }
 
-fn get_colors(term: &Term) -> [bool; 6] {
-    println_rgb("g = green,", &RGB::green());
-    println_rgb("y = yellow,", &RGB::yellow());
-    println_rgb("b = blue,", &RGB::blue());
-    println_rgb("r = red,", &RGB::red());
-    println_rgb("o = orange,", &RGB::orange());
+pub fn get_colors(term: &Term) -> [bool; 6] {
+    print_rgb("g ", &RGB::green());
+    print_rgb("y ", &RGB::yellow());
+    print_rgb("b ", &RGB::blue());
+    print_rgb("r ", &RGB::red());
+    print_rgb("o ", &RGB::orange());
     print_rgb("x ", &RGB::pink());
     print_rgb("= ", &&RGB::light_lilac());
     print_rgb("r", &RGB::lilac());
@@ -158,7 +143,7 @@ fn get_colors(term: &Term) -> [bool; 6] {
     print_rgb(".", &RGB::orange());
     println_rgb(".", &RGB::red());
     let input = Term::read_line(&term).unwrap();
-    term.clear_last_lines(7).unwrap();
+    term.clear_last_lines(2).unwrap();
     [
         input.contains("g"),
         input.contains("y"),
@@ -183,12 +168,10 @@ pub fn close_columns(game: &mut Game, term: &Term) {
     if !valid {
         return;
     }
-    println!();
-    if is_correct(&term) {
-        for i in 0..15 {
-            if input.contains((i + 'a' as u8) as char) {
-                game.get_mut_state().closed_columns.insert(i);
-            }
+    game.make_move(&Move::new(HashSet::new(), &DiceRoll::dummy()));
+    for i in 0..15 {
+        if input.contains((i + 'a' as u8) as char) {
+            game.get_mut_state().closed_columns.insert(i);
         }
     }
 }
@@ -197,11 +180,10 @@ pub fn close_colors(game: &mut Game, term: &Term) {
     let colors = get_colors(&term);
     if colors.contains(&true) {
         print_colors(colors);
-        if is_correct(&term) {
-            for i in 0..5 {
-                if colors[i] {
-                    game.get_mut_state().closed_colors.insert(COLORS[i]);
-                }
+        game.make_move(&Move::new(HashSet::new(), &DiceRoll::dummy()));
+        for i in 0..5 {
+            if colors[i] {
+                game.get_mut_state().closed_colors.insert(COLORS[i]);
             }
         }
     }
@@ -285,16 +267,11 @@ fn print_game_mv(game: &Game, mv: &Move) {
             2 => print_color_points(game, &Color::Red),
             3 => print_color_points(game, &Color::Orange),
             4 => {
-                print_rgb(" b", &RGB::green());
-                print_rgb("o", &RGB::yellow());
-                print_rgb("n", &RGB::blue());
-                print_rgb("u", &RGB::red());
-                print_rgb("s ", &RGB::orange());
-                print_color_points_sum(game);
+                print_bonus(game);
             }
             5 => print_rainbows(game),
             6 => {
-                print_rgb(" stars ", &RGB::cyan());
+                print_rgb(" ✩ ", &RGB::cyan());
                 println_rgb(&game.get_star_points().to_string(), &RGB::cyan());
             }
             _ => unreachable!(),
@@ -315,6 +292,15 @@ fn print_game_mv(game: &Game, mv: &Move) {
         print_numbers(dice_roll_print_number(mv.dice_roll));
         println!();
     }
+}
+
+fn print_bonus(game: &Game) {
+    print_rgb(" b", &RGB::green());
+    print_rgb("o", &RGB::yellow());
+    print_rgb("n", &RGB::blue());
+    print_rgb("u", &RGB::red());
+    print_rgb("s ", &RGB::orange());
+    print_color_points_sum(game);
 }
 
 fn dice_roll_print_number(dice_roll: &DiceRoll) -> [bool; 6] {
@@ -526,4 +512,68 @@ fn colored_color_from_color(color: &Color) -> colored::Color {
 
 fn field_color_to_colored_color(field: &Field) -> colored::Color {
     colored_color_from_color(&field.color)
+}
+
+pub fn is_over(term: &Term) -> bool {
+    println_rgb("game over", &RGB::cyan());
+    is_correct(term)
+}
+
+fn is_correct(term: &Term) -> bool {
+    println_rgb("confirm with c..", &RGB::cyan());
+    let c = term.read_char().unwrap();
+    c == 'c'
+}
+
+pub(crate) fn next_move(game: &mut Game, term: &Term) {
+    let dices = get_dices(&term);
+    if dices.is_empty() {
+        return;
+    }
+    let usable_dices = get_usable_dices(dices.iter(), game);
+
+    if usable_dices.len() == 0 {
+        println_rgb("You can't make any move", &RGB::light_lilac());
+        Term::read_char(&term).unwrap();
+        return;
+    }
+    let moves = Move::from_dices(game, &usable_dices);
+    if let Some(best_move) = Move::best_move(game, moves) {
+        show_move(game, &best_move);
+        Term::read_char(&term).unwrap();
+        game.make_move(&best_move);
+    } else {
+        println_rgb("You don't make any move", &RGB::light_lilac());
+        Term::read_char(&term).unwrap();
+        return;
+    }
+}
+
+pub(crate) fn get_board_color(term: &Term) -> Color {
+    loop {
+        clearscreen::clear().unwrap();
+        println_rgb("choose board color", &RGB::cyan());
+        let colors = get_colors(&term);
+        if colors.iter().filter(|exists| **exists).count() == 1 {
+            if color_from_bool_array(colors).is_valid_board_color() {
+                return color_from_bool_array(colors);
+            }
+        }
+    }
+}
+
+fn color_from_bool_array(colors: [bool; 6]) -> Color {
+    if colors[0] {
+        Color::Green
+    } else if colors[1] {
+        Color::Yellow
+    } else if colors[2] {
+        Color::Blue
+    } else if colors[3] {
+        Color::Red
+    } else if colors[4] {
+        Color::Orange
+    } else {
+        Color::Rainbow
+    }
 }

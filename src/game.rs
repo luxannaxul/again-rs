@@ -1,6 +1,7 @@
 use crate::predefined_fields;
 use std::collections::{HashMap, HashSet};
 
+const COMPUTATION_DEPTH: u8 = 4;
 const MAX_COMPONENT_SIZE: u8 = 6;
 
 pub const COLORS: [Color; 5] = [
@@ -12,7 +13,6 @@ pub const COLORS: [Color; 5] = [
 ];
 
 pub struct Game {
-    state_index: usize,
     states: Vec<State>,
     blocks: HashMap<Position, Block>,
 }
@@ -156,7 +156,6 @@ impl<'a> Move<'a> {
                 hash_map.get_mut(block).unwrap().insert(rainbows, vec![mv]);
             }
         });
-        // TODO filter for equal moves in lower rainbow costs
         let mut zero_rainbows: Vec<Move> = hash_map
             .values_mut()
             .filter(|x| x.get(&0).is_some())
@@ -286,7 +285,6 @@ impl<'a> Move<'a> {
             })
     }
 
-    // TODO many ways for high numbers are found, improve performance!!!
     fn from_position(
         game: &Game,
         dice_roll: &'a DiceRoll,
@@ -329,25 +327,64 @@ impl<'a> Move<'a> {
             })
     }
 
-    pub(crate) fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>) -> Move<'a> {
+    pub(crate) fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(0);
-        let mut quality = best_mv.quality(game);
+        let mut quality = best_mv.quality(game, COMPUTATION_DEPTH);
         for mv in moves {
-            let q = mv.quality(game);
+            let q = mv.quality(game, COMPUTATION_DEPTH);
             if quality < q {
                 quality = q;
                 best_mv = mv;
             }
         }
-        best_mv
+        // if not making a move is better
+        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, COMPUTATION_DEPTH)
+        {
+            None
+        } else {
+            Some(best_mv)
+        }
     }
 
-    fn quality(&self, game: &mut Game) -> f64 {
-        game.make_move(self);
-        let quality = game.all_points() as f64;
+    fn quality(&self, game: &mut Game, depth: u8) -> f64 {
+        let quality;
+        if depth == 0 {
+            game.make_move(self);
+            quality = game.all_points() as f64;
+        } else {
+            game.make_move(self);
+            let usable_dices = get_usable_dices(ALL_DICE_ROLLS.iter(), game);
+            let moves = Move::from_dices(game, &usable_dices);
+            if moves.is_empty() {
+                quality = game.all_points() as f64;
+            } else {
+                let len = moves.len() as f64;
+                quality = moves
+                    .iter()
+                    .map(|mv| mv.quality(game, depth - 1) / len)
+                    .fold(0., |mut acc, value| {
+                        acc += value;
+                        acc
+                    })
+            }
+        }
         game.undo();
-        quality
+        return quality;
     }
+}
+
+pub(crate) fn get_usable_dices<'a>(
+    iter: std::slice::Iter<'a, DiceRoll>,
+    game: &mut Game,
+) -> Vec<&'a DiceRoll> {
+    let reachable_positions = &Position::get_reachable_positions(game);
+    let usable_dices = iter.fold(Vec::new(), |mut acc, dice| {
+        if dice.is_valid(game, reachable_positions) {
+            acc.push(dice);
+        }
+        acc
+    });
+    usable_dices
 }
 
 impl Field {
@@ -445,7 +482,7 @@ impl DiceRoll {
     }
 
     pub fn dummy() -> Self {
-        Self::from_indices(5, 5)
+        Self::from_indices(0, 0)
     }
 
     fn rainbows_needed(&self) -> u8 {
@@ -511,7 +548,7 @@ impl Position {
 }
 
 #[derive(PartialEq, Debug, Clone, Copy, Hash, Eq)]
-pub enum Color {
+pub(crate) enum Color {
     Blue,
     Green,
     Orange,
@@ -519,11 +556,15 @@ pub enum Color {
     Red,
     Yellow,
 }
+impl Color {
+    pub(crate) fn is_valid_board_color(&self) -> bool {
+        *self == Self::Rainbow
+    }
+}
 
 impl Game {
-    pub fn new(board_color: Color) -> Self {
+    pub fn new(board_color: &Color) -> Self {
         let mut game = Game {
-            state_index: 0,
             states: vec![State::new(board_color)],
             blocks: HashMap::new(),
         };
@@ -538,10 +579,10 @@ impl Game {
     }
 
     pub fn get_state(&self) -> &State {
-        &self.states[self.state_index]
+        &self.states.last().unwrap()
     }
     pub fn get_mut_state(&mut self) -> &mut State {
-        &mut self.states[self.state_index]
+        self.states.last_mut().unwrap()
     }
 
     pub fn make_move(&mut self, mv: &Move) {
@@ -556,8 +597,6 @@ impl Game {
 
     pub fn is_over(&self) -> bool {
         self.get_state().board.colors_finished().len() >= 2
-            || self.get_state().closed_colors.len() >= 2
-            || self.colors_closed_combined_geq_two()
     }
 
     pub fn all_points(&self) -> i8 {
@@ -623,18 +662,6 @@ impl Game {
         &self.get_state().board.fields[x as usize][y as usize]
     }
 
-    fn colors_closed_combined_geq_two(&self) -> bool {
-        let mut colors_closed_combined = 0;
-        for color in COLORS {
-            if self.get_state().closed_colors.contains(&color)
-                || self.get_state().board.color_finished(&color)
-            {
-                colors_closed_combined += 1;
-            }
-        }
-        colors_closed_combined >= 2
-    }
-
     fn points_from_color(&self, color: &Color) -> u8 {
         if self.get_state().closed_colors.contains(color) {
             3
@@ -698,27 +725,24 @@ impl Game {
     }
 
     fn do_move(&mut self, clone: State) {
-        self.state_index += 1;
-        self.states.insert(self.state_index, clone);
-    }
-
-    pub fn redo(&mut self) {
-        if self.state_index < self.states.len() - 1 {
-            self.state_index += 1;
-        }
+        self.states.push(clone);
     }
 
     pub fn undo(&mut self) {
-        if self.state_index > 0 {
-            self.state_index -= 1;
+        if self.states.len() > 1 {
+            self.states.pop();
         }
+    }
+
+    pub(crate) fn get_state_len(&self) -> usize {
+        self.states.len()
     }
 }
 
 impl State {
-    fn new(color: Color) -> Self {
+    fn new(color: &Color) -> Self {
         Self {
-            board: Board::new(color),
+            board: Board::new(&color),
             rainbows: 8,
             closed_colors: HashSet::new(),
             closed_columns: HashSet::new(),
@@ -727,7 +751,7 @@ impl State {
 }
 
 impl Board {
-    fn new(color: Color) -> Self {
+    fn new(color: &Color) -> Self {
         let mut board = match color {
             Color::Rainbow => Self {
                 fields: predefined_fields::rainbow_field(),
@@ -819,3 +843,150 @@ impl Board {
                     .any(|pos| self.fields[pos.x as usize][pos.y as usize].marked))
     }
 }
+
+const ALL_DICE_ROLLS: [DiceRoll; 36] = [
+    DiceRoll {
+        color: Color::Green,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: None,
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: None,
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: None,
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: None,
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: None,
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Rainbow,
+        number: None,
+    },
+];
