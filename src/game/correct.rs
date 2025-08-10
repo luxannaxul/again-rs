@@ -297,7 +297,7 @@ impl<'a> Move<'a> {
         if !(field.color == *color) || field.marked {
             return Vec::new();
         }
-        if number <= 1 {
+        if number == 1 {
             visited.insert(position);
             return vec![Move::new(visited.into_iter().collect(), dice_roll)];
         }

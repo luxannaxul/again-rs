@@ -5,6 +5,9 @@ const MAX_COMPONENT_SIZE: u8 = 6;
 #[allow(unused)]
 pub mod correct;
 
+#[cfg(test)]
+mod tests;
+
 pub const COLORS: [Color; 5] = [
     Color::Green,
     Color::Yellow,
@@ -300,7 +303,7 @@ impl<'a> Move<'a> {
         if !(field.color == *color) || field.marked {
             return Vec::new();
         }
-        if number <= 1 {
+        if number == 1 {
             visited.insert(position);
             return vec![Move::new(visited.into_iter().collect(), dice_roll)];
         }
@@ -311,17 +314,17 @@ impl<'a> Move<'a> {
                 acc.extend(position.get_neighbours().iter().filter(|position| {
                     !position.out_of_bounds()
                         && game.field_from_position(position).color == *color
-                        && !game.field_from_position(position).marked
                         && !visited.contains(&position)
+                        && !game.field_from_position(position).marked
                 }));
                 acc
             })
             .into_iter()
-            .fold(Vec::new(), |mut acc, position| {
+            .fold(Vec::new(), |mut acc, neighbour| {
                 acc.extend(Self::from_position(
                     game,
                     dice_roll,
-                    position,
+                    neighbour,
                     visited.clone(),
                     number - 1,
                     color,
@@ -331,7 +334,7 @@ impl<'a> Move<'a> {
     }
 
     pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
-        let mut best_mv = moves.remove(0);
+        let mut best_mv = moves.swap_remove(0);
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
             let q = mv.quality(game, depth);
@@ -514,10 +517,7 @@ impl Position {
     }
 
     fn new(x: u8, y: u8) -> Self {
-        Self {
-            x: x as u8,
-            y: y as u8,
-        }
+        Self { x: x, y: y }
     }
 
     pub fn get_reachable_positions(game: &Game) -> Vec<Self> {

@@ -1,13 +1,14 @@
 use again::game::{ALL_DICE_ROLLS, Color, Game, Move};
 use again::game::{correct, get_useable_dices};
-use criterion::{BenchmarkId, Criterion, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-const MAX_DEPTH: u8 = 4;
+const MIN_DEPTH: u8 = 0;
+const MAX_DEPTH: u8 = 2;
 
 fn bench_best_move(c: &mut Criterion) {
     let mut group = c.benchmark_group("best_move");
-    for depth in 0..=MAX_DEPTH {
+    for depth in MIN_DEPTH..=MAX_DEPTH {
         group.bench_with_input(BenchmarkId::new("game", depth), &depth, |b, depth| {
             b.iter(|| {
                 let mut game = black_box(Game::new(&Color::Rainbow));
@@ -31,9 +32,5 @@ fn bench_best_move(c: &mut Criterion) {
     }
 }
 
-criterion::criterion_group! {
-    name = benches;
-    config = criterion::Criterion::default().sample_size(10);
-    targets = bench_best_move
-}
+criterion_group!(benches, bench_best_move);
 criterion_main!(benches);
