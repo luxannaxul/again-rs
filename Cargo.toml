@@ -12,7 +12,7 @@ console = "0.16.0"
 criterion = "0.7.0"
 
 [[bench]]
-name = "example_benchmark"
+name = "from_dices"
 harness = false
 
 [profile.test]

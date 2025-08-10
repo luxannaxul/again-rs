@@ -1,12 +1,10 @@
 use std::collections::HashSet;
 
 use crate::game::{
-    ALL_DICE_ROLLS, COLORS, Color, DiceRoll, Game, Move, Position, get_useable_dices,
+    ALL_DICE_ROLLS, COLORS, Color, DiceRoll, Game, Move, Position, correct, get_useable_dices,
 };
 
 const DEPTH: u8 = 4;
-
-mod correct;
 
 #[test]
 fn game_state() {
@@ -117,125 +115,79 @@ fn point_calculations() {
 }
 
 #[test]
-fn best_move_rainbow() {
-    let board_color = &Color::Rainbow;
-    let mut game = Game::new(board_color);
-    let mut correct = correct::Game::new(&color_to_correct(&board_color));
-    let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
-    let moves = Move::from_dices(&game, useable_dices.iter());
-    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
-    let correct_useable_dices =
-        correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
-    let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
-    if let Some(best_move) = best_move_opt {
-        assert!(correct_best_move_opt.is_some());
-        let correct_best_move = correct_best_move_opt.unwrap();
-        assert_eq!(
-            best_move
-                .positions
-                .iter()
-                .map(|position| position_to_correct(position))
-                .collect::<HashSet<correct::Position>>(),
-            correct_best_move.positions
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).color,
-            correct_best_move.dice_roll.color
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).number,
-            correct_best_move.dice_roll.number
-        );
-    } else {
-        assert!(correct_best_move_opt.is_none());
+fn best_move() {
+    let mut threads = Vec::new();
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        threads.push(std::thread::spawn(move || {
+            best_move_board_color(board_color)
+        }));
+    }
+    for thread in threads {
+        thread.join().unwrap();
     }
 }
 
+#[ignore]
 #[test]
-fn best_move_green() {
-    let board_color = &Color::Green;
-    let mut game = Game::new(board_color);
-    let mut correct = correct::Game::new(&color_to_correct(&board_color));
-    let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
-    let moves = Move::from_dices(&game, useable_dices.iter());
-    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
-    let correct_useable_dices =
-        correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
-    let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
-    if let Some(best_move) = best_move_opt {
-        assert!(correct_best_move_opt.is_some());
-        let correct_best_move = correct_best_move_opt.unwrap();
-        assert_eq!(
-            best_move
-                .positions
-                .iter()
-                .map(|position| position_to_correct(position))
-                .collect::<HashSet<correct::Position>>(),
-            correct_best_move.positions
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).color,
-            correct_best_move.dice_roll.color
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).number,
-            correct_best_move.dice_roll.number
-        );
-    } else {
-        assert!(correct_best_move_opt.is_none());
+fn best_move_non_determinism_0() {
+    let mut threads = Vec::new();
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        threads.push(std::thread::spawn(move || {
+            best_move_board_color(board_color)
+        }));
+    }
+    for thread in threads {
+        thread.join().unwrap();
     }
 }
 
+#[ignore]
 #[test]
-fn best_move_blue() {
-    let board_color = &Color::Blue;
-    let mut game = Game::new(board_color);
-    let mut correct = correct::Game::new(&color_to_correct(&board_color));
-    let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
-    let moves = Move::from_dices(&game, useable_dices.iter());
-    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
-    let correct_useable_dices =
-        correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
-    let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
-    let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
-    if let Some(best_move) = best_move_opt {
-        assert!(correct_best_move_opt.is_some());
-        let correct_best_move = correct_best_move_opt.unwrap();
-        assert_eq!(
-            best_move
-                .positions
-                .iter()
-                .map(|position| position_to_correct(position))
-                .collect::<HashSet<correct::Position>>(),
-            correct_best_move.positions
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).color,
-            correct_best_move.dice_roll.color
-        );
-        assert_eq!(
-            dice_roll_to_correct(&best_move.dice_roll).number,
-            correct_best_move.dice_roll.number
-        );
-    } else {
-        assert!(correct_best_move_opt.is_none());
+fn best_move_non_determinism_1() {
+    let mut threads = Vec::new();
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        threads.push(std::thread::spawn(move || {
+            best_move_board_color(board_color)
+        }));
+    }
+    for thread in threads {
+        thread.join().unwrap();
     }
 }
 
+#[ignore]
 #[test]
-fn best_move_red() {
-    let board_color = &Color::Red;
+fn best_move_non_determinism_2() {
+    let mut threads = Vec::new();
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        threads.push(std::thread::spawn(move || {
+            best_move_board_color(board_color)
+        }));
+    }
+    for thread in threads {
+        thread.join().unwrap();
+    }
+}
+
+fn best_move_board_color(board_color: &Color) {
     let mut game = Game::new(board_color);
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
-    let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
-    let moves = Move::from_dices(&game, useable_dices.iter());
-    let best_move_opt = Move::best_move(&mut game, moves, DEPTH);
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
+        let moves = Move::from_dices(&game, useable_dices.iter());
+        tx.send(Move::best_move(&mut game, moves, DEPTH)).unwrap();
+    });
+
     let correct_useable_dices =
         correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &mut correct);
     let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
     let correct_best_move_opt = correct::Move::best_move(&mut correct, correct_moves, DEPTH);
+
+    let best_move_opt = rx.recv().unwrap();
+    thread.join().unwrap();
+
     if let Some(best_move) = best_move_opt {
         assert!(correct_best_move_opt.is_some());
         let correct_best_move = correct_best_move_opt.unwrap();

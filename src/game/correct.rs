@@ -551,7 +551,7 @@ impl Position {
 }
 
 #[derive(PartialEq, Debug, Clone, Copy, Hash, Eq)]
-pub(crate) enum Color {
+pub enum Color {
     Blue,
     Green,
     Orange,
@@ -560,7 +560,7 @@ pub(crate) enum Color {
     Yellow,
 }
 impl Color {
-    pub(crate) fn is_valid_board_color(&self) -> bool {
+    pub fn is_valid_board_color(&self) -> bool {
         *self == Self::Rainbow || *self == Self::Blue || *self == Self::Red || *self == Self::Green
     }
 }
@@ -856,7 +856,7 @@ impl Board {
     }
 }
 
-pub(crate) const ALL_DICE_ROLLS: [DiceRoll; 36] = [
+pub const ALL_DICE_ROLLS: [DiceRoll; 36] = [
     DiceRoll {
         color: Color::Green,
         number: Some(1),

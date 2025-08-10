@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+#[allow(unused)]
+pub mod correct;
 #[cfg(test)]
-pub mod tests;
+mod tests;
 
 const MAX_COMPONENT_SIZE: u8 = 6;
 
@@ -563,7 +565,7 @@ pub enum Color {
     Yellow,
 }
 impl Color {
-    pub(crate) fn is_valid_board_color(&self) -> bool {
+    pub fn is_valid_board_color(&self) -> bool {
         *self == Self::Rainbow || *self == Self::Blue || *self == Self::Red || *self == Self::Green
     }
 }
@@ -859,7 +861,7 @@ impl Board {
     }
 }
 
-const ALL_DICE_ROLLS: [DiceRoll; 36] = [
+pub const ALL_DICE_ROLLS: [DiceRoll; 36] = [
     DiceRoll {
         color: Color::Green,
         number: Some(1),
