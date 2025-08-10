@@ -21,22 +21,12 @@ pub struct Game {
     blocks: HashMap<Position, Block>,
 }
 
+#[derive(Clone)]
 pub struct State {
     pub board: Board,
     pub closed_colors: HashSet<Color>,
     pub closed_columns: HashSet<u8>,
     pub rainbows: u8,
-}
-
-impl Clone for State {
-    fn clone(&self) -> Self {
-        Self {
-            board: self.board.clone(),
-            closed_colors: self.closed_colors.clone(),
-            closed_columns: self.closed_columns.clone(),
-            rainbows: self.rainbows.clone(),
-        }
-    }
 }
 
 pub struct Board {
@@ -283,7 +273,6 @@ impl<'a> Move<'a> {
                     game,
                     useable_dice,
                     *position,
-                    HashSet::new(),
                     number,
                     color,
                 ));
@@ -295,46 +284,26 @@ impl<'a> Move<'a> {
         game: &Game,
         dice_roll: &'a DiceRoll,
         position: Position,
-        mut visited: HashSet<Position>,
-        number: u8,
+        mut number: u8,
         color: &Color,
     ) -> Vec<Self> {
-        let field = game.field_from_position(&position);
-        if !(field.color == *color) || field.marked {
-            return Vec::new();
+        if !game
+            .get_state()
+            .board
+            .can_be_filled_with(position, *color, number, &mut HashSet::new())
+        {
+            let moves: Vec<Self> = Vec::new();
+            return moves;
         }
-        if number == 1 {
-            visited.insert(position);
-            return vec![Move::new(visited.into_iter().collect(), dice_roll)];
+        let positions: HashSet<Position> = HashSet::new();
+        while number > 1 {
+            number -= 1;
         }
-        visited.insert(position);
-        visited
-            .iter()
-            .fold(HashSet::new(), |mut acc, position| {
-                acc.extend(position.get_neighbours().iter().filter(|position| {
-                    !position.out_of_bounds()
-                        && game.field_from_position(position).color == *color
-                        && !visited.contains(&position)
-                        && !game.field_from_position(position).marked
-                }));
-                acc
-            })
-            .into_iter()
-            .fold(Vec::new(), |mut acc, neighbour| {
-                acc.extend(Self::from_position(
-                    game,
-                    dice_roll,
-                    neighbour,
-                    visited.clone(),
-                    number - 1,
-                    color,
-                ));
-                acc
-            })
+        todo!();
     }
 
     pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
-        let mut best_mv = moves.swap_remove(0);
+        let mut best_mv = moves.remove(moves.len() - 1);
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
             let q = mv.quality(game, depth);
@@ -373,7 +342,7 @@ impl<'a> Move<'a> {
             }
         }
         game.undo();
-        return quality;
+        quality
     }
 }
 
