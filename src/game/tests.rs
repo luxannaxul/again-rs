@@ -79,21 +79,162 @@ fn useable_dices() {
 }
 
 #[test]
-fn moves_from_dices() {
+fn moves_from_all_dices() {
     for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
         let mut game = Game::new(board_color);
-        let correct = correct::Game::new(&color_to_correct(&board_color));
-        let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
-        let moves = Move::from_dices(&game, useable_dices.iter());
-        let correct_useable_dices =
-            correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &correct);
-        let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
-        for mv in &moves {
-            assert!(
-                correct_moves.contains(&move_to_correct(mv, &dice_roll_to_correct(mv.dice_roll)))
-            );
+        let mut correct = correct::Game::new(&color_to_correct(&board_color));
+        for _ in 0..30 {
+            let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), &mut game);
+            let moves = Move::from_dices(&game, useable_dices.iter());
+            let correct_useable_dices =
+                correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &correct);
+            let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
+            for dice in &useable_dices {
+                assert!(correct_useable_dices.contains(&&dice_roll_to_correct(dice)))
+            }
+            assert_eq!(useable_dices.len(), correct_useable_dices.len());
+            for mv in &moves {
+                assert!(
+                    correct_moves
+                        .contains(&move_to_correct(mv, &dice_roll_to_correct(mv.dice_roll)))
+                );
+            }
+            assert_eq!(moves.len(), correct_moves.len());
+            assert!(moves.len() > 0);
+            game.make_move(&moves[0]);
+            correct.make_move(&move_to_correct(
+                &moves[0],
+                &dice_roll_to_correct(moves[0].dice_roll),
+            ));
         }
-        assert_eq!(moves.len(), correct_moves.len());
+    }
+}
+
+#[test]
+fn moves_from_certain_dices() {
+    let ceratin_dices = ALL_DICE_ROLLS
+        .into_iter()
+        .filter(|dice_roll| {
+            (dice_roll.color == Color::Blue && dice_roll.number == Some(2))
+                || (dice_roll.color == Color::Red && dice_roll.number == Some(1))
+                || dice_roll.color == Color::Rainbow
+        })
+        .collect::<Vec<DiceRoll>>();
+    let correct_ceratin_dices = correct::ALL_DICE_ROLLS
+        .into_iter()
+        .filter(|dice_roll| {
+            (dice_roll.color == correct::Color::Blue && dice_roll.number == Some(2))
+                || (dice_roll.color == correct::Color::Red && dice_roll.number == Some(1))
+                || dice_roll.color == correct::Color::Rainbow
+        })
+        .collect::<Vec<correct::DiceRoll>>();
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        let mut game = Game::new(board_color);
+        let mut correct = correct::Game::new(&color_to_correct(&board_color));
+        for _ in 0..4 {
+            let useable_dices = get_useable_dices(ceratin_dices.iter(), &mut game);
+            let moves = Move::from_dices(&game, useable_dices.iter());
+            let correct_useable_dices =
+                correct::get_useable_dices(correct_ceratin_dices.iter(), &correct);
+            let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
+            for dice in &useable_dices {
+                assert!(correct_useable_dices.contains(&&dice_roll_to_correct(dice)))
+            }
+            assert_eq!(useable_dices.len(), correct_useable_dices.len());
+            for mv in &moves {
+                assert!(
+                    correct_moves
+                        .contains(&move_to_correct(mv, &dice_roll_to_correct(mv.dice_roll)))
+                );
+            }
+            assert_eq!(moves.len(), correct_moves.len());
+            assert!(moves.len() > 0);
+            game.make_move(&moves[0]);
+            correct.make_move(&move_to_correct(
+                &moves[0],
+                &dice_roll_to_correct(moves[0].dice_roll),
+            ));
+        }
+    }
+}
+
+#[test]
+fn moves_from_two_rainbow_dices() {
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        let mut game = Game::new(board_color);
+        let mut correct = correct::Game::new(&color_to_correct(&board_color));
+        let dices_with_rainbows_only = ALL_DICE_ROLLS
+            .into_iter()
+            .filter(|dice_roll| dice_roll.rainbows_needed() == 2)
+            .collect::<Vec<DiceRoll>>();
+        let correct_dices_with_rainbows_only = correct::ALL_DICE_ROLLS
+            .into_iter()
+            .filter(|dice_roll| dice_roll.rainbows_needed() == 2)
+            .collect::<Vec<correct::DiceRoll>>();
+        for _ in 0..4 {
+            let useable_dices = get_useable_dices(dices_with_rainbows_only.iter(), &mut game);
+            let moves = Move::from_dices(&game, useable_dices.iter());
+            let correct_useable_dices =
+                correct::get_useable_dices(correct_dices_with_rainbows_only.iter(), &correct);
+            let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
+            for dice in &useable_dices {
+                assert!(correct_useable_dices.contains(&&dice_roll_to_correct(dice)))
+            }
+            assert_eq!(useable_dices.len(), correct_useable_dices.len());
+            for mv in &moves {
+                assert!(
+                    correct_moves
+                        .contains(&move_to_correct(mv, &dice_roll_to_correct(mv.dice_roll)))
+                );
+            }
+            assert_eq!(moves.len(), correct_moves.len());
+            assert!(moves.len() > 0);
+            game.make_move(&moves[0]);
+            correct.make_move(&move_to_correct(
+                &moves[0],
+                &dice_roll_to_correct(moves[0].dice_roll),
+            ));
+        }
+    }
+}
+
+#[test]
+fn moves_from_at_least_one_rainbow_dice() {
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        let mut game = Game::new(board_color);
+        let mut correct = correct::Game::new(&color_to_correct(&board_color));
+        let dices_with_rainbows = ALL_DICE_ROLLS
+            .into_iter()
+            .filter(|dice_roll| dice_roll.rainbows_needed() != 0)
+            .collect::<Vec<DiceRoll>>();
+        let correct_dices_with_rainbows = correct::ALL_DICE_ROLLS
+            .into_iter()
+            .filter(|dice_roll| dice_roll.rainbows_needed() != 0)
+            .collect::<Vec<correct::DiceRoll>>();
+        for _ in 0..4 {
+            let useable_dices = get_useable_dices(dices_with_rainbows.iter(), &mut game);
+            let moves = Move::from_dices(&game, useable_dices.iter());
+            let correct_useable_dices =
+                correct::get_useable_dices(correct_dices_with_rainbows.iter(), &correct);
+            let correct_moves = correct::Move::from_dices(&correct, correct_useable_dices.iter());
+            for dice in &useable_dices {
+                assert!(correct_useable_dices.contains(&&dice_roll_to_correct(dice)))
+            }
+            assert_eq!(useable_dices.len(), correct_useable_dices.len());
+            for mv in &moves {
+                assert!(
+                    correct_moves
+                        .contains(&move_to_correct(mv, &dice_roll_to_correct(mv.dice_roll)))
+                );
+            }
+            assert_eq!(moves.len(), correct_moves.len());
+            assert!(moves.len() > 0);
+            game.make_move(&moves[0]);
+            correct.make_move(&move_to_correct(
+                &moves[0],
+                &dice_roll_to_correct(moves[0].dice_roll),
+            ));
+        }
     }
 }
 
@@ -115,11 +256,11 @@ fn point_calculations() {
 }
 
 #[test]
-fn best_move() {
+fn best_move_start() {
     let mut threads = Vec::new();
     for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
         threads.push(std::thread::spawn(move || {
-            best_move_board_color(board_color)
+            best_move_start_board_color(board_color)
         }));
     }
     for thread in threads {
@@ -129,11 +270,11 @@ fn best_move() {
 
 #[ignore]
 #[test]
-fn best_move_non_determinism_0() {
+fn best_move_start_non_determinism_0() {
     let mut threads = Vec::new();
     for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
         threads.push(std::thread::spawn(move || {
-            best_move_board_color(board_color)
+            best_move_start_board_color(board_color)
         }));
     }
     for thread in threads {
@@ -143,11 +284,11 @@ fn best_move_non_determinism_0() {
 
 #[ignore]
 #[test]
-fn best_move_non_determinism_1() {
+fn best_move_start_non_determinism_1() {
     let mut threads = Vec::new();
     for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
         threads.push(std::thread::spawn(move || {
-            best_move_board_color(board_color)
+            best_move_start_board_color(board_color)
         }));
     }
     for thread in threads {
@@ -157,11 +298,11 @@ fn best_move_non_determinism_1() {
 
 #[ignore]
 #[test]
-fn best_move_non_determinism_2() {
+fn best_move_start_non_determinism_2() {
     let mut threads = Vec::new();
     for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
         threads.push(std::thread::spawn(move || {
-            best_move_board_color(board_color)
+            best_move_start_board_color(board_color)
         }));
     }
     for thread in threads {
@@ -169,7 +310,7 @@ fn best_move_non_determinism_2() {
     }
 }
 
-fn best_move_board_color(board_color: &Color) {
+fn best_move_start_board_color(board_color: &Color) {
     let mut game = Game::new(board_color);
     let mut correct = correct::Game::new(&color_to_correct(&board_color));
 

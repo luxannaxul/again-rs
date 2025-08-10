@@ -311,8 +311,7 @@ impl<'a> Move<'a> {
             .iter()
             .fold(HashSet::new(), |mut acc, position| {
                 acc.extend(position.get_neighbours().iter().filter(|position| {
-                    !position.out_of_bounds()
-                        && game.field_from_position(position).color == *color
+                    game.field_from_position(position).color == *color
                         && !game.field_from_position(position).marked
                         && !visited.contains(&position)
                 }));
@@ -332,11 +331,8 @@ impl<'a> Move<'a> {
             })
     }
 
-    pub(crate) fn best_move(
-        game: &mut Game,
-        mut moves: Vec<Move<'a>>,
-        depth: u8,
-    ) -> Option<Move<'a>> {
+    pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
+        // pop becouse moves.remove(0) is O(n)
         let mut best_mv = moves.pop().unwrap();
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
@@ -380,7 +376,7 @@ impl<'a> Move<'a> {
     }
 }
 
-pub(crate) fn get_useable_dices<'a>(
+pub fn get_useable_dices<'a>(
     iter: std::slice::Iter<'a, DiceRoll>,
     game: &Game,
 ) -> Vec<&'a DiceRoll> {
@@ -539,15 +535,23 @@ impl Position {
         positions
     }
 
-    fn get_neighbours(&self) -> [Self; 4] {
+    fn get_neighbours(&self) -> Vec<Self> {
         let x = self.x;
         let y = self.y;
+        let mut neighbours = Vec::new();
         [
             Self::new(x, y.wrapping_sub(1)),
             Self::new(x, y + 1),
             Self::new(x.wrapping_sub(1), y),
             Self::new(x + 1, y),
         ]
+        .into_iter()
+        .for_each(|position| {
+            if !position.out_of_bounds() {
+                neighbours.push(position);
+            }
+        });
+        neighbours
     }
 
     fn out_of_bounds(&self) -> bool {
@@ -829,9 +833,10 @@ impl Board {
             .iter()
             .fold(HashSet::new(), |mut acc: HashSet<Position>, position| {
                 acc.extend(
-                    position.get_neighbours().iter().filter(|position| {
-                        !(position.out_of_bounds() || visited.contains(position))
-                    }),
+                    position
+                        .get_neighbours()
+                        .iter()
+                        .filter(|position| !visited.contains(position)),
                 );
                 acc
             })
@@ -844,20 +849,20 @@ impl Board {
     fn update_reachable(&mut self) {
         for x in 0..15 {
             for y in 0..7 {
-                self.fields[x as usize][y as usize].reachable =
-                    self.is_position_reachable(Position::new(x, y));
+                self.fields[x as usize][y as usize].reachable = self.is_reachable(x, y);
             }
         }
     }
 
-    fn is_position_reachable(&self, pos: Position) -> bool {
-        (pos.x == 7 && !self.fields[pos.x as usize][pos.y as usize].marked)
-            || (!self.fields[pos.x as usize][pos.y as usize].marked
-                && pos
+    fn is_reachable(&self, x: u8, y: u8) -> bool {
+        (x == 7 && !self.fields[x as usize][y as usize].marked)
+            || (!self.fields[x as usize][y as usize].marked
+                && Position::new(x, y)
                     .get_neighbours()
                     .iter()
-                    .filter(|pos| !pos.out_of_bounds())
-                    .any(|pos| self.fields[pos.x as usize][pos.y as usize].marked))
+                    .any(|neighbour| {
+                        self.fields[neighbour.x as usize][neighbour.y as usize].marked
+                    }))
     }
 }
 

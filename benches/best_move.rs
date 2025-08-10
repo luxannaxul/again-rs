@@ -1,42 +1,39 @@
-// TODO
-use again::game::correct;
-use again::game::{ALL_DICE_ROLLS, COLORS, DiceRoll, Game, Move};
-use criterion::{Criterion, criterion_group, criterion_main};
+use again::game::{ALL_DICE_ROLLS, Color, Game, Move};
+use again::game::{correct, get_useable_dices};
+use criterion::{BenchmarkId, Criterion, criterion_main};
 use std::hint::black_box;
 
-fn game(c: &mut Criterion) {
-    c.bench_function("game from_dices", |b| {
-        b.iter(|| {
-            for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
-                Move::from_dices(
-                    black_box(&Game::new(board_color)),
-                    black_box(ALL_DICE_ROLLS.iter().collect::<Vec<&DiceRoll>>().iter()),
-                );
-            }
-        })
-    });
+const MAX_DEPTH: u8 = 3;
+
+fn bench_best_move(c: &mut Criterion) {
+    let mut group = c.benchmark_group("best_move");
+    for depth in 0..=MAX_DEPTH {
+        group.bench_with_input(BenchmarkId::new("game", depth), &depth, |b, depth| {
+            b.iter(|| {
+                let mut game = black_box(Game::new(&Color::Rainbow));
+                let moves = black_box(Move::from_dices(
+                    &game,
+                    get_useable_dices(ALL_DICE_ROLLS.iter(), &game).iter(),
+                ));
+                let _best_move = black_box(Move::best_move(&mut game, moves, *depth));
+            })
+        });
+        group.bench_with_input(BenchmarkId::new("correct", depth), &depth, |b, depth| {
+            b.iter(|| {
+                let mut game = black_box(correct::Game::new(&correct::Color::Rainbow));
+                let moves = black_box(correct::Move::from_dices(
+                    &game,
+                    correct::get_useable_dices(correct::ALL_DICE_ROLLS.iter(), &game).iter(),
+                ));
+                let _best_move = black_box(correct::Move::best_move(&mut game, moves, *depth));
+            })
+        });
+    }
 }
 
-fn correct(c: &mut Criterion) {
-    c.bench_function("correct from_dices", |b| {
-        b.iter(|| {
-            for board_color in correct::COLORS
-                .iter()
-                .filter(|color| color.is_valid_board_color())
-            {
-                correct::Move::from_dices(
-                    black_box(&correct::Game::new(board_color)),
-                    black_box(
-                        correct::ALL_DICE_ROLLS
-                            .iter()
-                            .collect::<Vec<&correct::DiceRoll>>()
-                            .iter(),
-                    ),
-                );
-            }
-        })
-    });
+criterion::criterion_group! {
+    name = benches;
+    config = criterion::Criterion::default().sample_size(10);
+    targets = bench_best_move
 }
-
-criterion_group!(benches, game, correct);
 criterion_main!(benches);

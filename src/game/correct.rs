@@ -327,11 +327,7 @@ impl<'a> Move<'a> {
             })
     }
 
-    pub(crate) fn best_move(
-        game: &mut Game,
-        mut moves: Vec<Move<'a>>,
-        depth: u8,
-    ) -> Option<Move<'a>> {
+    pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(0);
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
@@ -375,7 +371,7 @@ impl<'a> Move<'a> {
     }
 }
 
-pub(crate) fn get_useable_dices<'a>(
+pub fn get_useable_dices<'a>(
     iter: std::slice::Iter<'a, DiceRoll>,
     game: &Game,
 ) -> Vec<&'a DiceRoll> {
@@ -488,7 +484,7 @@ impl DiceRoll {
         Self::from_indices(0, 0)
     }
 
-    fn rainbows_needed(&self) -> u8 {
+    pub fn rainbows_needed(&self) -> u8 {
         let mut rainbows = 0;
         if self.color == Color::Rainbow {
             rainbows += 1;
