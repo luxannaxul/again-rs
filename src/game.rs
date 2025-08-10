@@ -1,11 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+const MAX_COMPONENT_SIZE: u8 = 6;
+
 #[allow(unused)]
 pub mod correct;
-#[cfg(test)]
-mod tests;
-
-const MAX_COMPONENT_SIZE: u8 = 6;
 
 pub const COLORS: [Color; 5] = [
     Color::Green,
@@ -58,7 +56,7 @@ pub struct Field {
     pub reachable: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Move<'a> {
     pub positions: HashSet<Position>,
     pub dice_roll: &'a DiceRoll,
@@ -311,7 +309,8 @@ impl<'a> Move<'a> {
             .iter()
             .fold(HashSet::new(), |mut acc, position| {
                 acc.extend(position.get_neighbours().iter().filter(|position| {
-                    game.field_from_position(position).color == *color
+                    !position.out_of_bounds()
+                        && game.field_from_position(position).color == *color
                         && !game.field_from_position(position).marked
                         && !visited.contains(&position)
                 }));
@@ -332,8 +331,7 @@ impl<'a> Move<'a> {
     }
 
     pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
-        // pop becouse moves.remove(0) is O(n)
-        let mut best_mv = moves.pop().unwrap();
+        let mut best_mv = moves.remove(0);
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
             let q = mv.quality(game, depth);
@@ -401,7 +399,7 @@ impl Field {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct DiceRoll {
     pub color: Color,
     pub number: Option<u8>,
@@ -489,7 +487,7 @@ impl DiceRoll {
         Self::from_indices(0, 0)
     }
 
-    fn rainbows_needed(&self) -> u8 {
+    pub fn rainbows_needed(&self) -> u8 {
         let mut rainbows = 0;
         if self.color == Color::Rainbow {
             rainbows += 1;
@@ -503,8 +501,8 @@ impl DiceRoll {
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone, Copy)]
 pub struct Position {
-    x: u8,
-    y: u8,
+    pub x: u8,
+    pub y: u8,
 }
 
 impl Position {
@@ -535,23 +533,15 @@ impl Position {
         positions
     }
 
-    fn get_neighbours(&self) -> Vec<Self> {
+    fn get_neighbours(&self) -> [Self; 4] {
         let x = self.x;
         let y = self.y;
-        let mut neighbours = Vec::new();
         [
             Self::new(x, y.wrapping_sub(1)),
             Self::new(x, y + 1),
             Self::new(x.wrapping_sub(1), y),
             Self::new(x + 1, y),
         ]
-        .into_iter()
-        .for_each(|position| {
-            if !position.out_of_bounds() {
-                neighbours.push(position);
-            }
-        });
-        neighbours
     }
 
     fn out_of_bounds(&self) -> bool {
@@ -833,10 +823,9 @@ impl Board {
             .iter()
             .fold(HashSet::new(), |mut acc: HashSet<Position>, position| {
                 acc.extend(
-                    position
-                        .get_neighbours()
-                        .iter()
-                        .filter(|position| !visited.contains(position)),
+                    position.get_neighbours().iter().filter(|position| {
+                        !(position.out_of_bounds() || visited.contains(position))
+                    }),
                 );
                 acc
             })
@@ -849,20 +838,20 @@ impl Board {
     fn update_reachable(&mut self) {
         for x in 0..15 {
             for y in 0..7 {
-                self.fields[x as usize][y as usize].reachable = self.is_reachable(x, y);
+                self.fields[x as usize][y as usize].reachable =
+                    self.is_position_reachable(Position::new(x, y));
             }
         }
     }
 
-    fn is_reachable(&self, x: u8, y: u8) -> bool {
-        (x == 7 && !self.fields[x as usize][y as usize].marked)
-            || (!self.fields[x as usize][y as usize].marked
-                && Position::new(x, y)
+    fn is_position_reachable(&self, pos: Position) -> bool {
+        (pos.x == 7 && !self.fields[pos.x as usize][pos.y as usize].marked)
+            || (!self.fields[pos.x as usize][pos.y as usize].marked
+                && pos
                     .get_neighbours()
                     .iter()
-                    .any(|neighbour| {
-                        self.fields[neighbour.x as usize][neighbour.y as usize].marked
-                    }))
+                    .filter(|pos| !pos.out_of_bounds())
+                    .any(|pos| self.fields[pos.x as usize][pos.y as usize].marked))
     }
 }
 

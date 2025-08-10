@@ -3,7 +3,7 @@ use again::game::{correct, get_useable_dices};
 use criterion::{BenchmarkId, Criterion, criterion_main};
 use std::hint::black_box;
 
-const MAX_DEPTH: u8 = 3;
+const MAX_DEPTH: u8 = 4;
 
 fn bench_best_move(c: &mut Criterion) {
     let mut group = c.benchmark_group("best_move");
