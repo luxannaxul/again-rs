@@ -536,7 +536,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
         Term::read_char(&term).unwrap();
         return;
     }
-    let moves = Move::from_dices(game, &usable_dices);
+    let moves = Move::from_dices(game, usable_dices.iter());
     if let Some(best_move) = Move::best_move(game, moves, depth) {
         show_move(game, &best_move);
         Term::read_char(&term).unwrap();

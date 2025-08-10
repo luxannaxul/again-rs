@@ -95,18 +95,19 @@ impl<'a> Move<'a> {
         }
     }
 
-    pub fn from_dices(game: &Game, useable_dices: &'a Vec<&'a DiceRoll>) -> Vec<Self> {
+    pub fn from_dices(
+        game: &Game,
+        useable_dices_iter: std::slice::Iter<'_, &'a DiceRoll>,
+    ) -> Vec<Self> {
         let reachable_positions = &Position::get_reachable_positions(game);
-        let all_moves = useable_dices
-            .iter()
-            .fold(Vec::new(), |mut acc, useable_dice| {
-                acc.extend(Self::calling_from_dice(
-                    game,
-                    useable_dice,
-                    reachable_positions,
-                ));
-                acc
-            });
+        let all_moves = useable_dices_iter.fold(Vec::new(), |mut acc, useable_dice| {
+            acc.extend(Self::calling_from_dice(
+                game,
+                useable_dice,
+                reachable_positions,
+            ));
+            acc
+        });
         // hash map for filtering only the biggest moves containing stars for one block
         let mut hash_map: HashMap<&Block, HashMap<u8, Vec<Move>>> = HashMap::new();
         all_moves.into_iter().for_each(|mv| {
@@ -358,7 +359,7 @@ impl<'a> Move<'a> {
             if useable_dices.is_empty() {
                 quality = game.all_points() as f64;
             } else {
-                let moves = Move::from_dices(game, &useable_dices);
+                let moves = Move::from_dices(game, useable_dices.iter());
                 let len = moves.len() as f64;
                 quality = moves
                     .iter()
