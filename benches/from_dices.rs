@@ -16,6 +16,15 @@ fn game(c: &mut Criterion) {
     });
 }
 
+fn from_dices() {
+    for board_color in COLORS.iter().filter(|color| color.is_valid_board_color()) {
+        Move::from_dices(
+            black_box(&Game::new(board_color)),
+            black_box(ALL_DICE_ROLLS.iter().collect::<Vec<&DiceRoll>>().iter()),
+        );
+    }
+}
+
 fn correct(c: &mut Criterion) {
     c.bench_function("correct from_dices", |b| {
         b.iter(|| {
@@ -36,6 +45,11 @@ fn correct(c: &mut Criterion) {
         })
     });
 }
+
+// fn bench_from_dices(c: &mut Criterion) {
+//     let group = c.benchmark_group("from_dices");
+//     group.bench_function();
+// }
 
 criterion_group!(benches, game, correct);
 criterion_main!(benches);

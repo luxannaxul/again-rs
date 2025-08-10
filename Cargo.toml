@@ -15,5 +15,9 @@ criterion = "0.7.0"
 name = "from_dices"
 harness = false
 
+[[bench]]
+name = "best_move"
+harness = false
+
 [profile.test]
 opt-level = 3

@@ -337,7 +337,7 @@ impl<'a> Move<'a> {
         mut moves: Vec<Move<'a>>,
         depth: u8,
     ) -> Option<Move<'a>> {
-        let mut best_mv = moves.remove(0);
+        let mut best_mv = moves.pop().unwrap();
         let mut quality = best_mv.quality(game, depth);
         for mv in moves {
             let q = mv.quality(game, depth);
