@@ -280,6 +280,7 @@ impl<'a> Move<'a> {
             })
     }
 
+    // TODO rewrite
     fn from_position(
         game: &Game,
         dice_roll: &'a DiceRoll,
@@ -773,6 +774,7 @@ impl Board {
         true
     }
 
+    // TODO rewrite
     fn can_be_filled_with(
         &self,
         position: Position,
