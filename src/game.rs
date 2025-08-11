@@ -1,4 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Display,
+};
 
 const MAX_COMPONENT_SIZE: u8 = 6;
 
@@ -29,16 +32,9 @@ pub struct State {
     pub rainbows: u8,
 }
 
+#[derive(Clone)]
 pub struct Board {
     fields: [[Field; 7]; 15],
-}
-
-impl Clone for Board {
-    fn clone(&self) -> Self {
-        Self {
-            fields: self.fields.clone(),
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -96,14 +92,17 @@ impl<'a> Move<'a> {
         useable_dices_iter: std::slice::Iter<'_, &'a DiceRoll>,
     ) -> Vec<Self> {
         let reachable_positions = &Position::get_reachable_positions(game);
-        let all_moves = useable_dices_iter.fold(Vec::new(), |mut acc, useable_dice| {
-            acc.extend(Self::calling_from_dice(
+        let mut all_moves = Vec::with_capacity(1);
+        let mut visited = HashSet::with_capacity(1);
+        for useable_dice in useable_dices_iter {
+            Self::calling_from_dice(
                 game,
                 useable_dice,
                 reachable_positions,
-            ));
-            acc
-        });
+                &mut all_moves,
+                &mut visited,
+            );
+        }
         // hash map for filtering only the biggest moves containing stars for one block
         let mut hash_map: HashMap<&Block, HashMap<u8, Vec<Move>>> = HashMap::new();
         all_moves.into_iter().for_each(|mv| {
@@ -202,11 +201,13 @@ impl<'a> Move<'a> {
         zero_rainbows
     }
 
-    fn calling_from_dice(
+    fn calling_from_dice<'b>(
         game: &Game,
         useable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
-    ) -> Vec<Self> {
+        mut moves: &'b mut Vec<Move<'a>>,
+        visited: &mut HashSet<Position>,
+    ) -> &'b Vec<Self> {
         if let Some(number) = useable_dice.number {
             if useable_dice.color != Color::Rainbow {
                 Self::from_dice(
@@ -215,92 +216,105 @@ impl<'a> Move<'a> {
                     reachable_positions,
                     &useable_dice.color,
                     number,
-                )
+                    &mut moves,
+                    visited,
+                );
             } else {
-                COLORS.iter().fold(Vec::new(), |mut acc, color| {
-                    acc.extend(Self::from_dice(
+                for color in COLORS.iter() {
+                    Self::from_dice(
                         game,
                         useable_dice,
                         reachable_positions,
                         color,
                         number,
-                    ));
-                    acc
-                })
+                        &mut moves,
+                        visited,
+                    );
+                }
             }
         } else {
-            let mut moves = Vec::new();
             if useable_dice.color != Color::Rainbow {
                 for number in 1..=5 {
-                    moves.extend(Self::from_dice(
+                    Self::from_dice(
                         game,
                         useable_dice,
                         reachable_positions,
                         &useable_dice.color,
                         number,
-                    ));
+                        &mut moves,
+                        visited,
+                    );
                 }
             } else {
                 for number in 1..=5 {
-                    moves = COLORS.iter().fold(moves, |mut acc, color| {
-                        acc.extend(Self::from_dice(
+                    for color in COLORS.iter() {
+                        Self::from_dice(
                             game,
                             useable_dice,
                             reachable_positions,
                             color,
                             number,
-                        ));
-                        acc
-                    });
+                            &mut moves,
+                            visited,
+                        );
+                    }
                 }
             }
-            moves
         }
+        moves
     }
 
-    fn from_dice(
+    fn from_dice<'b>(
         game: &Game,
         useable_dice: &'a DiceRoll,
         reachable_positions: &Vec<Position>,
         color: &Color,
         number: u8,
-    ) -> Vec<Self> {
-        reachable_positions
+        moves: &'b mut Vec<Move<'a>>,
+        visited: &mut HashSet<Position>,
+    ) -> &'b Vec<Move<'a>> {
+        for position in reachable_positions
             .iter()
             .filter(|position| game.field_from_position(position).color == *color)
-            .fold(Vec::new(), |mut acc, position| {
-                acc.extend(Self::from_position(
-                    game,
-                    useable_dice,
-                    *position,
-                    number,
-                    color,
-                ));
-                acc
-            })
+        {
+            Self::from_position(game, useable_dice, *position, visited, number, color, moves);
+        }
+        moves
     }
 
-    // TODO rewrite
-    fn from_position(
+    fn from_position<'b>(
         game: &Game,
         dice_roll: &'a DiceRoll,
         position: Position,
-        mut number: u8,
+        visited: &mut HashSet<Position>,
+        number: u8,
         color: &Color,
-    ) -> Vec<Self> {
-        if !game
-            .get_state()
-            .board
-            .can_be_filled_with(position, *color, number, &mut HashSet::new())
-        {
-            let moves: Vec<Self> = Vec::new();
+        moves: &'b mut Vec<Move<'a>>,
+    ) -> &'b Vec<Self> {
+        let field = game.field_from_position(&position);
+        if !(field.color == *color) || field.marked {
             return moves;
         }
-        let positions: HashSet<Position> = HashSet::new();
-        while number > 1 {
-            number -= 1;
+        if number == 1 {
+            visited.insert(position);
+            moves.push(Move::new(visited.clone(), dice_roll));
+            visited.remove(&position);
+            return moves;
         }
-        todo!();
+        visited.insert(position);
+        for position in visited.iter().fold(HashSet::new(), |mut acc, position| {
+            acc.extend(position.get_neighbours().iter().filter(|position| {
+                !position.out_of_bounds()
+                    && game.field_from_position(position).color == *color
+                    && !game.field_from_position(position).marked
+                    && !visited.contains(&position)
+            }));
+            acc
+        }) {
+            Self::from_position(game, dice_roll, position, visited, number - 1, color, moves);
+        }
+        visited.remove(&position);
+        moves
     }
 
     pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
@@ -528,9 +542,23 @@ pub enum Color {
     Red,
     Yellow,
 }
+
 impl Color {
     pub fn is_valid_board_color(&self) -> bool {
         *self == Self::Rainbow || *self == Self::Blue || *self == Self::Red || *self == Self::Green
+    }
+}
+
+impl Display for Color {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Color::Blue => write!(f, "Blue"),
+            Color::Green => write!(f, "Green"),
+            Color::Orange => write!(f, "Orange"),
+            Color::Rainbow => write!(f, "Rainbow"),
+            Color::Red => write!(f, "Red"),
+            Color::Yellow => write!(f, "Yellow"),
+        }
     }
 }
 
@@ -774,7 +802,6 @@ impl Board {
         true
     }
 
-    // TODO rewrite
     fn can_be_filled_with(
         &self,
         position: Position,
