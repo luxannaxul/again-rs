@@ -337,7 +337,7 @@ impl<'a> Move<'a> {
 
     fn quality(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
-        game.make_move(self);
+        game.do_move(self);
         if depth == 0 {
             quality = game.all_points() as f64;
         } else {
@@ -356,7 +356,7 @@ impl<'a> Move<'a> {
                     })
             }
         }
-        game.undo();
+        game.undo_move(self);
         quality
     }
 }
@@ -586,11 +586,24 @@ impl Game {
     }
 
     pub fn make_move(&mut self, mv: &Move) {
-        self.do_move(self.get_state().clone());
+        self.push_state(self.get_state().clone());
+        self.do_move(mv);
+    }
+
+    fn do_move(&mut self, mv: &Move<'_>) {
         self.get_mut_state().rainbows -= mv.dice_roll.rainbows_needed();
         mv.positions.iter().for_each(|position| {
             self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
                 true;
+        });
+        self.get_mut_state().board.update_reachable();
+    }
+
+    fn undo_move(&mut self, mv: &Move<'_>) {
+        self.get_mut_state().rainbows += mv.dice_roll.rainbows_needed();
+        mv.positions.iter().for_each(|position| {
+            self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
+                false;
         });
         self.get_mut_state().board.update_reachable();
     }
@@ -724,8 +737,8 @@ impl Game {
         }
     }
 
-    fn do_move(&mut self, clone: State) {
-        self.states.push(clone);
+    fn push_state(&mut self, state: State) {
+        self.states.push(state);
     }
 
     pub fn undo(&mut self) {

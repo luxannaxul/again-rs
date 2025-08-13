@@ -268,7 +268,6 @@ fn best_move_start() {
     }
 }
 
-#[ignore]
 #[test]
 fn best_move_start_non_determinism_0() {
     let mut threads = Vec::new();
@@ -282,7 +281,6 @@ fn best_move_start_non_determinism_0() {
     }
 }
 
-#[ignore]
 #[test]
 fn best_move_start_non_determinism_1() {
     let mut threads = Vec::new();
@@ -296,7 +294,6 @@ fn best_move_start_non_determinism_1() {
     }
 }
 
-#[ignore]
 #[test]
 fn best_move_start_non_determinism_2() {
     let mut threads = Vec::new();

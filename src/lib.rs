@@ -11,7 +11,7 @@ mod cli;
 pub mod game;
 
 pub fn main_function() {
-    play_game(4);
+    play_game(5);
 }
 
 fn play_game(depth: u8) {
