@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position, get_useable_dices};
 use colored::Colorize;
 use console::Term;
+use rand::{RngCore, rngs::ThreadRng};
 
 struct RGB((u8, u8, u8));
 
@@ -54,7 +55,7 @@ pub fn menu(term: &Term) -> Option<Action> {
     println_rgb("2 => Close Columns", &&RGB::cyan());
     println_rgb("3 => Close Colors", &&RGB::cyan());
     println_rgb("4 => Undo", &&RGB::cyan());
-    let input = Term::read_char(&term).unwrap();
+    let input = term.read_char().unwrap();
     term.clear_last_lines(4).unwrap();
     if input == '1' {
         return Some(Action::NextMove);
@@ -113,7 +114,7 @@ pub fn get_dices<'a>(term: &Term) -> Vec<DiceRoll> {
 
 fn get_numbers(term: &Term) -> [bool; 6] {
     println_rgb("1..=5, ?..", &RGB::cyan());
-    let input = Term::read_line(&term).unwrap();
+    let input = term.read_line().unwrap();
     term.clear_last_lines(2).unwrap();
     [
         input.contains("1"),
@@ -142,7 +143,7 @@ pub fn get_colors(term: &Term) -> [bool; 6] {
     print_rgb("w", &RGB::yellow());
     print_rgb(".", &RGB::orange());
     println_rgb(".", &RGB::red());
-    let input = Term::read_line(&term).unwrap();
+    let input = term.read_line().unwrap();
     term.clear_last_lines(2).unwrap();
     [
         input.contains("g"),
@@ -156,7 +157,7 @@ pub fn get_colors(term: &Term) -> [bool; 6] {
 
 pub fn close_columns(game: &mut Game, term: &Term) {
     println_rgb("columns to close..", &RGB::cyan());
-    let input = Term::read_line(&term).unwrap();
+    let input = term.read_line().unwrap();
     term.clear_last_lines(2).unwrap();
     let mut valid = false;
     for i in 0..15 {
@@ -533,18 +534,34 @@ pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
 
     if usable_dices.len() == 0 {
         println_rgb("You can't make any move", &RGB::light_lilac());
-        Term::read_char(&term).unwrap();
+        term.read_char().unwrap();
         return;
     }
     let moves = Move::from_dices(game, usable_dices.iter());
     if let Some(best_move) = Move::best_move(game, moves, depth) {
         show_move(game, &best_move);
-        Term::read_char(&term).unwrap();
+        term.read_char().unwrap();
         game.make_move(&best_move);
     } else {
         println_rgb("You don't make any move", &RGB::light_lilac());
-        Term::read_char(&term).unwrap();
+        term.read_char().unwrap();
         return;
+    }
+}
+
+pub(crate) fn next_random_move(game: &mut Game, depth: u8, rng: &mut ThreadRng) {
+    let dice1 = DiceRoll::from_indices(rng.next_u32() as usize % 6, rng.next_u32() as usize % 6);
+    let dice2 = DiceRoll::from_indices(rng.next_u32() as usize % 6, rng.next_u32() as usize % 6);
+    let dices = dbg!([dice1, dice2]);
+    let usable_dices = get_useable_dices(dices.iter(), game);
+
+    if usable_dices.len() == 0 {
+        println_rgb("You can't make any move", &RGB::light_lilac());
+        return;
+    }
+    let moves = Move::from_dices(game, usable_dices.iter());
+    if let Some(best_move) = Move::best_move(game, moves, depth) {
+        game.do_move(&best_move);
     }
 }
 

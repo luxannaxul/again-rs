@@ -2,7 +2,8 @@ use console::Term;
 
 use crate::{
     cli::{
-        Action, close_colors, close_columns, get_board_color, is_over, menu, next_move, print_game,
+        Action, close_colors, close_columns, get_board_color, is_over, menu, next_move,
+        next_random_move, print_game,
     },
     game::Game,
 };
@@ -10,11 +11,7 @@ use crate::{
 mod cli;
 pub mod game;
 
-pub fn main_function() {
-    play_game(5);
-}
-
-fn play_game(depth: u8) {
+pub fn play_game(depth: u8) {
     'play_game: loop {
         let term = Term::stdout();
         let board_color = get_board_color(&term);
@@ -44,5 +41,15 @@ fn play_game(depth: u8) {
                 }
             }
         }
+    }
+}
+
+pub fn simulate_solo_game(depth: u8) {
+    let mut game = Game::new(&game::Color::Rainbow);
+    let mut rng = rand::rng();
+    for move_num in 1..=30 {
+        print_game(&game);
+        println!("move number = {}", move_num);
+        next_random_move(&mut game, depth, &mut rng);
     }
 }

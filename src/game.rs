@@ -590,7 +590,7 @@ impl Game {
         self.do_move(mv);
     }
 
-    fn do_move(&mut self, mv: &Move<'_>) {
+    pub(crate) fn do_move(&mut self, mv: &Move<'_>) {
         self.get_mut_state().rainbows -= mv.dice_roll.rainbows_needed();
         mv.positions.iter().for_each(|position| {
             self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
