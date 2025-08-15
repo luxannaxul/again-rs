@@ -195,6 +195,62 @@ impl<'a> Move<'a> {
         zero_rainbows
     }
 
+    fn from_one_dice(game: &Game, useable_dice: &'a DiceRoll) -> Vec<Self> {
+        let reachable_positions = &Position::get_reachable_positions(game);
+        let mut all_moves = Vec::with_capacity(1);
+        let mut visited = HashSet::with_capacity(1);
+        Self::calling_from_dice(
+            game,
+            useable_dice,
+            reachable_positions,
+            &mut all_moves,
+            &mut visited,
+        );
+        // hash map for filtering only the biggest moves containing stars for one block
+        let mut hash_map: HashMap<&Block, Vec<Move>> = HashMap::new();
+        all_moves.into_iter().for_each(|mv| {
+            let block = game
+                .blocks
+                .get(&mv.positions.iter().next().unwrap())
+                .unwrap();
+            if let Some(moves) = hash_map.get_mut(block) {
+                let existing_len = moves[0].positions.len();
+                let existing_star =
+                    moves[0]
+                        .positions
+                        .iter()
+                        .fold(false, |star_was_there, position| {
+                            star_was_there || game.field_from_position(position).star
+                        });
+                let mv_len = &mv.positions.len();
+                let mv_star = mv.positions.iter().fold(false, |star_was_there, position| {
+                    star_was_there || game.field_from_position(position).star
+                });
+                if existing_len < *mv_len {
+                    // insert mv as only mv
+                    moves.clear();
+                    moves.push(mv);
+                } else if existing_len == *mv_len {
+                    if !existing_star && mv_star {
+                        // insert mv as only mv
+                        moves.clear();
+                        moves.push(mv);
+                    } else if (existing_star == mv_star)
+                        && moves
+                            .iter()
+                            .all(|existing_mv| existing_mv.positions.ne(&mv.positions))
+                    {
+                        moves.push(mv);
+                    }
+                }
+            } else {
+                // insert mv as only mv
+                hash_map.insert(block, vec![mv]);
+            }
+        });
+        hash_map.into_values().flatten().collect()
+    }
+
     fn calling_from_dice<'b>(
         game: &Game,
         useable_dice: &'a DiceRoll,
@@ -313,44 +369,46 @@ impl<'a> Move<'a> {
 
     pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(moves.len() - 1);
-        let mut quality = best_mv.quality(game, depth);
+        let mut quality = best_mv.quality_exact(game, depth);
         for mv in moves {
-            let q = mv.quality(game, depth);
+            let q = mv.quality_exact(game, depth);
             if quality < q {
                 quality = q;
                 best_mv = mv;
             }
         }
         // if not making a move is better
-        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, depth) {
+        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality_exact(game, depth) {
             None
         } else {
             Some(best_mv)
         }
     }
 
-    fn quality(&self, game: &mut Game, depth: u8) -> f64 {
+    fn quality_exact(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
-        game.make_move(self);
+        let all_points = game.all_points() as f64;
+        game.do_move(self);
         if depth == 0 {
-            quality = game.all_points() as f64;
+            quality = all_points;
         } else {
-            let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), game);
-            if useable_dices.is_empty() {
-                quality = game.all_points() as f64;
-            } else {
-                let moves = Move::from_dices(game, useable_dices.iter());
-                let len = moves.len() as f64;
-                quality = moves
-                    .iter()
-                    .map(|mv| mv.quality(game, depth - 1) / len)
-                    .fold(0., |mut acc, value| {
-                        acc += value;
-                        acc
-                    })
+            let mut sum = 0 as f64;
+            let reachable_positions = &Position::get_reachable_positions(game);
+            for dice in ALL_DICE_ROLLS {
+                if dice.is_valid(game, reachable_positions) {
+                    let moves = Move::from_one_dice(game, &dice);
+                    if let Some(mv) = Move::best_move(game, moves, depth - 1) {
+                        sum += all_points.max(mv.quality_exact(game, depth - 1));
+                    } else {
+                        sum += all_points;
+                    }
+                } else {
+                    sum += all_points;
+                }
             }
+            quality = sum / 36 as f64;
         }
-        game.undo();
+        game.undo_move(self);
         quality
     }
 }
@@ -580,11 +638,24 @@ impl Game {
     }
 
     pub fn make_move(&mut self, mv: &Move) {
-        self.do_move(self.get_state().clone());
+        self.push_state(self.get_state().clone());
+        self.do_move(mv);
+    }
+
+    pub(crate) fn do_move(&mut self, mv: &Move<'_>) {
         self.get_mut_state().rainbows -= mv.dice_roll.rainbows_needed();
         mv.positions.iter().for_each(|position| {
             self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
                 true;
+        });
+        self.get_mut_state().board.update_reachable();
+    }
+
+    fn undo_move(&mut self, mv: &Move<'_>) {
+        self.get_mut_state().rainbows += mv.dice_roll.rainbows_needed();
+        mv.positions.iter().for_each(|position| {
+            self.get_mut_state().board.fields[position.x as usize][position.y as usize].marked =
+                false;
         });
         self.get_mut_state().board.update_reachable();
     }
@@ -718,8 +789,8 @@ impl Game {
         }
     }
 
-    fn do_move(&mut self, clone: State) {
-        self.states.push(clone);
+    fn push_state(&mut self, state: State) {
+        self.states.push(state);
     }
 
     pub fn undo(&mut self) {

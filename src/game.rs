@@ -391,6 +391,24 @@ impl<'a> Move<'a> {
         }
     }
 
+    pub fn nice_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
+        let mut best_mv = moves.remove(moves.len() - 1);
+        let mut quality = best_mv.quality_nice(game, depth);
+        for mv in moves {
+            let q = mv.quality_nice(game, depth);
+            if quality < q {
+                quality = q;
+                best_mv = mv;
+            }
+        }
+        // if not making a move is better
+        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality_nice(game, depth) {
+            None
+        } else {
+            Some(best_mv)
+        }
+    }
+
     fn quality(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
         let all_points = game.all_points() as f64;
@@ -403,11 +421,11 @@ impl<'a> Move<'a> {
             for dice in ALL_DICE_ROLLS {
                 if dice.is_valid(game, reachable_positions) {
                     let moves = Move::from_one_dice(game, &dice);
-                    let mut tmp_sum = 0 as f64;
-                    for mv in &moves {
-                        tmp_sum += mv.quality(game, depth - 1);
+                    if let Some(mv) = Move::best_move(game, moves, depth - 1) {
+                        sum += all_points.max(mv.quality(game, depth - 1));
+                    } else {
+                        sum += all_points;
                     }
-                    sum += all_points.max(tmp_sum / moves.len() as f64);
                 } else {
                     sum += all_points;
                 }
@@ -418,8 +436,7 @@ impl<'a> Move<'a> {
         quality
     }
 
-    #[allow(unused)]
-    fn quality_advanced(&self, game: &mut Game, depth: u8) -> f64 {
+    fn quality_nice(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
         game.do_move(self);
         if depth == 0 {
@@ -433,7 +450,7 @@ impl<'a> Move<'a> {
                 let len = moves.len() as f64;
                 quality = moves
                     .iter()
-                    .map(|mv| mv.quality_advanced(game, depth - 1) / len)
+                    .map(|mv| mv.quality_nice(game, depth - 1) / len)
                     .fold(0., |acc, value| acc + value)
             }
         }

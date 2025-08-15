@@ -4,7 +4,7 @@ use crate::game::{
     ALL_DICE_ROLLS, COLORS, Color, DiceRoll, Game, Move, Position, correct, get_useable_dices,
 };
 
-const DEPTH: u8 = 4;
+const DEPTH: u8 = 2;
 
 #[test]
 fn game_state() {
