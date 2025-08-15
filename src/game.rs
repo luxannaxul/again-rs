@@ -341,7 +341,10 @@ impl<'a> Move<'a> {
         if depth == 0 {
             quality = game.all_points() as f64;
         } else {
-            let useable_dices = get_useable_dices(ALL_DICE_ROLLS.iter(), game);
+            for dice in ALL_DICE_ROLLS {
+                
+            }
+            let useable_dices = get_useable_dices(ZERO_RAINBOW_DICE_ROLLS.iter(), game);
             if useable_dices.is_empty() {
                 quality = game.all_points() as f64;
             } else {
@@ -349,11 +352,30 @@ impl<'a> Move<'a> {
                 let len = moves.len() as f64;
                 quality = moves
                     .iter()
-                    .map(|mv| mv.quality(game, depth - 1) / len)
-                    .fold(0., |mut acc, value| {
-                        acc += value;
-                        acc
-                    })
+                    .map(|mv| mv.quality_high_depth(game, depth - 1) / len)
+                    .fold(0., |acc, value| acc + value)
+            }
+        }
+        game.undo_move(self);
+        quality
+    }
+
+    fn quality_high_depth(&self, game: &mut Game, depth: u8) -> f64 {
+        let quality;
+        game.do_move(self);
+        if depth == 0 {
+            quality = game.all_points() as f64;
+        } else {
+            let useable_dices = get_useable_dices(ZERO_RAINBOW_DICE_ROLLS.iter(), game);
+            if useable_dices.is_empty() {
+                quality = game.all_points() as f64;
+            } else {
+                let moves = Move::from_dices(game, useable_dices.iter());
+                let len = moves.len() as f64;
+                quality = moves
+                    .iter()
+                    .map(|mv| mv.quality_high_depth(game, depth - 1) / len)
+                    .fold(0., |acc, value| acc + value)
             }
         }
         game.undo_move(self);
@@ -1010,6 +1032,109 @@ pub const ALL_DICE_ROLLS: [DiceRoll; 36] = [
     DiceRoll {
         color: Color::Rainbow,
         number: None,
+    },
+];
+
+const ZERO_RAINBOW_DICE_ROLLS: [DiceRoll; 25] = [
+    DiceRoll {
+        color: Color::Green,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Green,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Yellow,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Blue,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Red,
+        number: Some(5),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(1),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(2),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(3),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(4),
+    },
+    DiceRoll {
+        color: Color::Orange,
+        number: Some(5),
     },
 ];
 

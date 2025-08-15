@@ -53,3 +53,26 @@ pub fn simulate_solo_game(depth: u8) {
         next_random_move(&mut game, depth, &mut rng);
     }
 }
+
+pub fn bench_solo_game(depth: u8) {
+    let mut rng = rand::rng();
+    let mut sum = 0.;
+    let mut worst = 100;
+    let mut best = -100;
+    for i in 1..usize::MAX {
+        let mut game = Game::new(&game::Color::Rainbow);
+        for _ in 0..30 {
+            next_random_move(&mut game, depth, &mut rng);
+        }
+        let all_points = game.all_points();
+        sum += all_points as f64;
+        worst = all_points.min(worst);
+        best = all_points.max(best);
+        println!(
+            "average = {}, best = {}, worst = {}",
+            sum / i as f64,
+            best,
+            worst
+        );
+    }
+}

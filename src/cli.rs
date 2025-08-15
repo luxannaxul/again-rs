@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, time::Instant};
 
 use crate::game::{COLORS, Color, DiceRoll, Field, Game, Move, Position, get_useable_dices};
 use colored::Colorize;
@@ -538,25 +538,33 @@ pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
         return;
     }
     let moves = Move::from_dices(game, usable_dices.iter());
+    let start_time = Instant::now();
     if let Some(best_move) = Move::best_move(game, moves, depth) {
         show_move(game, &best_move);
+        println!("{:?}", Instant::elapsed(&start_time));
         term.read_char().unwrap();
         game.make_move(&best_move);
     } else {
         println_rgb("You don't make any move", &RGB::light_lilac());
+        println!("{:?}", Instant::elapsed(&start_time));
         term.read_char().unwrap();
         return;
     }
 }
 
 pub(crate) fn next_random_move(game: &mut Game, depth: u8, rng: &mut ThreadRng) {
-    let dice1 = DiceRoll::from_indices(rng.next_u32() as usize % 6, rng.next_u32() as usize % 6);
-    let dice2 = DiceRoll::from_indices(rng.next_u32() as usize % 6, rng.next_u32() as usize % 6);
-    let dices = dbg!([dice1, dice2]);
+    let color0 = rng.next_u32() as usize % 6;
+    let color1 = rng.next_u32() as usize % 6;
+    let number0 = rng.next_u32() as usize % 6;
+    let number1 = rng.next_u32() as usize % 6;
+    let dice1 = DiceRoll::from_indices(color0, number0);
+    let dice2 = DiceRoll::from_indices(color0, number1);
+    let dice3 = DiceRoll::from_indices(color1, number0);
+    let dice4 = DiceRoll::from_indices(color1, number1);
+    let dices = [dice1, dice2, dice3, dice4];
     let usable_dices = get_useable_dices(dices.iter(), game);
 
     if usable_dices.len() == 0 {
-        println_rgb("You can't make any move", &RGB::light_lilac());
         return;
     }
     let moves = Move::from_dices(game, usable_dices.iter());
