@@ -201,6 +201,62 @@ impl<'a> Move<'a> {
         zero_rainbows
     }
 
+    fn from_one_dice(game: &Game, useable_dice: &'a DiceRoll) -> Vec<Self> {
+        let reachable_positions = &Position::get_reachable_positions(game);
+        let mut all_moves = Vec::with_capacity(1);
+        let mut visited = HashSet::with_capacity(1);
+        Self::calling_from_dice(
+            game,
+            useable_dice,
+            reachable_positions,
+            &mut all_moves,
+            &mut visited,
+        );
+        // hash map for filtering only the biggest moves containing stars for one block
+        let mut hash_map: HashMap<&Block, Vec<Move>> = HashMap::new();
+        all_moves.into_iter().for_each(|mv| {
+            let block = game
+                .blocks
+                .get(&mv.positions.iter().next().unwrap())
+                .unwrap();
+            if let Some(moves) = hash_map.get_mut(block) {
+                let existing_len = moves[0].positions.len();
+                let existing_star =
+                    moves[0]
+                        .positions
+                        .iter()
+                        .fold(false, |star_was_there, position| {
+                            star_was_there || game.field_from_position(position).star
+                        });
+                let mv_len = &mv.positions.len();
+                let mv_star = mv.positions.iter().fold(false, |star_was_there, position| {
+                    star_was_there || game.field_from_position(position).star
+                });
+                if existing_len < *mv_len {
+                    // insert mv as only mv
+                    moves.clear();
+                    moves.push(mv);
+                } else if existing_len == *mv_len {
+                    if !existing_star && mv_star {
+                        // insert mv as only mv
+                        moves.clear();
+                        moves.push(mv);
+                    } else if (existing_star == mv_star)
+                        && moves
+                            .iter()
+                            .all(|existing_mv| existing_mv.positions.ne(&mv.positions))
+                    {
+                        moves.push(mv);
+                    }
+                }
+            } else {
+                // insert mv as only mv
+                hash_map.insert(block, vec![mv]);
+            }
+        });
+        hash_map.into_values().flatten().collect()
+    }
+
     fn calling_from_dice<'b>(
         game: &Game,
         useable_dice: &'a DiceRoll,
@@ -337,30 +393,33 @@ impl<'a> Move<'a> {
 
     fn quality(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
+        let all_points = game.all_points() as f64;
         game.do_move(self);
         if depth == 0 {
-            quality = game.all_points() as f64;
+            quality = all_points;
         } else {
+            let mut sum = 0 as f64;
+            let reachable_positions = &Position::get_reachable_positions(game);
             for dice in ALL_DICE_ROLLS {
-                
+                if dice.is_valid(game, reachable_positions) {
+                    let moves = Move::from_one_dice(game, &dice);
+                    let mut tmp_sum = 0 as f64;
+                    for mv in &moves {
+                        tmp_sum += mv.quality(game, depth - 1);
+                    }
+                    sum += all_points.max(tmp_sum / moves.len() as f64);
+                } else {
+                    sum += all_points;
+                }
             }
-            let useable_dices = get_useable_dices(ZERO_RAINBOW_DICE_ROLLS.iter(), game);
-            if useable_dices.is_empty() {
-                quality = game.all_points() as f64;
-            } else {
-                let moves = Move::from_dices(game, useable_dices.iter());
-                let len = moves.len() as f64;
-                quality = moves
-                    .iter()
-                    .map(|mv| mv.quality_high_depth(game, depth - 1) / len)
-                    .fold(0., |acc, value| acc + value)
-            }
+            quality = sum / 36 as f64;
         }
         game.undo_move(self);
         quality
     }
 
-    fn quality_high_depth(&self, game: &mut Game, depth: u8) -> f64 {
+    #[allow(unused)]
+    fn quality_advanced(&self, game: &mut Game, depth: u8) -> f64 {
         let quality;
         game.do_move(self);
         if depth == 0 {
@@ -374,7 +433,7 @@ impl<'a> Move<'a> {
                 let len = moves.len() as f64;
                 quality = moves
                     .iter()
-                    .map(|mv| mv.quality_high_depth(game, depth - 1) / len)
+                    .map(|mv| mv.quality_advanced(game, depth - 1) / len)
                     .fold(0., |acc, value| acc + value)
             }
         }
