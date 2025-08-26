@@ -525,7 +525,7 @@ fn is_correct(term: &Term) -> bool {
     c == 'c'
 }
 
-pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
+pub(crate) fn next_move(game: &mut Game, term: &Term) {
     let dices = get_dices(&term);
     if dices.is_empty() {
         return;
@@ -539,7 +539,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
     }
     let moves = Move::from_dices(game, usable_dices.iter());
     let start_time = Instant::now();
-    if let Some(best_move) = Move::nice_move(game, moves, depth) {
+    if let Some(best_move) = Move::best_move(game, moves) {
         show_move(game, &best_move);
         println!("{:?}", Instant::elapsed(&start_time));
         term.read_char().unwrap();
@@ -552,7 +552,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term, depth: u8) {
     }
 }
 
-pub(crate) fn next_random_move(game: &mut Game, depth: u8, rng: &mut ThreadRng) {
+pub(crate) fn next_random_move(game: &mut Game, rng: &mut ThreadRng) {
     let color0 = rng.next_u32() as usize % 6;
     let color1 = rng.next_u32() as usize % 6;
     let number0 = rng.next_u32() as usize % 6;
@@ -568,7 +568,7 @@ pub(crate) fn next_random_move(game: &mut Game, depth: u8, rng: &mut ThreadRng) 
         return;
     }
     let moves = Move::from_dices(game, usable_dices.iter());
-    if let Some(best_move) = Move::nice_move(game, moves, depth) {
+    if let Some(best_move) = Move::best_move(game, moves) {
         game.do_move(&best_move);
     }
 }

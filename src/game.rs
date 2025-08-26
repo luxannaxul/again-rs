@@ -1,9 +1,12 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt::Display,
+    sync::{Arc, Mutex, atomic::AtomicU8},
 };
 
-const MAX_COMPONENT_SIZE: u8 = 6;
+const MAX_BLOCK_SIZE: u8 = 6;
+const MAX_DEPTH: u8 = 8;
+const TIMES_DEPTH: f64 = 2. / MAX_DEPTH as f64;
 
 #[allow(unused)]
 pub mod correct;
@@ -61,7 +64,7 @@ impl Block {
     fn from_position(game: &Game, position: &Position) -> Self {
         Self {
             color: game.field_from_position(position).color,
-            size: Self::size_calculator(game, position, MAX_COMPONENT_SIZE),
+            size: Self::size_calculator(game, position, MAX_BLOCK_SIZE),
         }
     }
     fn size_calculator(game: &Game, position: &Position, size: u8) -> u8 {
@@ -373,47 +376,91 @@ impl<'a> Move<'a> {
         moves
     }
 
-    pub fn best_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
+    pub fn best_move(game: &mut Game, moves: Vec<Move<'a>>) -> Option<Move<'a>> {
+        // TODO change threads free to 11
+        Self::best_move_threads(game, moves, MAX_DEPTH, Arc::new(AtomicU8::new(0)))
+    }
+
+    fn best_move_threads(
+        game: &mut Game,
+        mut moves: Vec<Move<'a>>,
+        depth: u8,
+        threads_free: Arc<AtomicU8>,
+    ) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(moves.len() - 1);
-        let mut quality = best_mv.quality(game, depth);
+        let mut quality = best_mv.quality(game, depth, threads_free.clone());
         for mv in moves {
-            let q = mv.quality(game, depth);
+            let q = mv.quality(game, depth, threads_free.clone());
             if quality < q {
                 quality = q;
                 best_mv = mv;
             }
         }
         // if not making a move is better
-        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, depth) {
+        if quality
+            < Move::new(HashSet::new(), &DiceRoll::dummy()).quality(game, depth, threads_free)
+        {
             None
         } else {
             Some(best_mv)
         }
     }
 
-    pub fn nice_move(game: &mut Game, mut moves: Vec<Move<'a>>, depth: u8) -> Option<Move<'a>> {
+    fn best_move_threads_rec(
+        game: &mut Game,
+        mut moves: Vec<Move<'a>>,
+        depth: u8,
+        threads_free: Arc<AtomicU8>,
+        best_at_depth: Arc<Mutex<[f64; MAX_DEPTH as usize]>>,
+    ) -> Option<Move<'a>> {
         let mut best_mv = moves.remove(moves.len() - 1);
-        let mut quality = best_mv.quality_nice(game, depth);
+        let mut quality =
+            best_mv.quality_rec(game, depth, threads_free.clone(), best_at_depth.clone());
         for mv in moves {
-            let q = mv.quality_nice(game, depth);
+            let q = mv.quality_rec(game, depth, threads_free.clone(), best_at_depth.clone());
             if quality < q {
                 quality = q;
                 best_mv = mv;
             }
         }
         // if not making a move is better
-        if quality < Move::new(HashSet::new(), &DiceRoll::dummy()).quality_nice(game, depth) {
+        if quality
+            < Move::new(HashSet::new(), &DiceRoll::dummy()).quality_rec(
+                game,
+                depth,
+                threads_free,
+                best_at_depth,
+            )
+        {
             None
         } else {
             Some(best_mv)
         }
     }
 
-    fn quality(&self, game: &mut Game, depth: u8) -> f64 {
+    fn quality(&self, game: &mut Game, depth: u8, threads_free: Arc<AtomicU8>) -> f64 {
+        self.quality_rec(
+            game,
+            depth,
+            threads_free,
+            Arc::new(Mutex::new([game.all_points() as f64; MAX_DEPTH as usize])),
+        )
+    }
+
+    fn quality_rec(
+        &self,
+        game: &mut Game,
+        depth: u8,
+        threads_free: Arc<AtomicU8>,
+        best_at_depth: Arc<Mutex<[f64; MAX_DEPTH as usize]>>,
+    ) -> f64 {
         let quality;
-        let all_points = game.all_points() as f64;
         game.do_move(self);
-        if depth == 0 {
+        let all_points = game.all_points() as f64;
+        if depth == 0
+            || all_points
+                < (best_at_depth.lock().unwrap()[depth as usize - 1] - (depth as f64 * TIMES_DEPTH))
+        {
             quality = all_points;
         } else {
             let mut sum = 0 as f64;
@@ -421,8 +468,19 @@ impl<'a> Move<'a> {
             for dice in ALL_DICE_ROLLS {
                 if dice.is_valid(game, reachable_positions) {
                     let moves = Move::from_one_dice(game, &dice);
-                    if let Some(mv) = Move::best_move(game, moves, depth - 1) {
-                        sum += all_points.max(mv.quality(game, depth - 1));
+                    if let Some(mv) = Move::best_move_threads_rec(
+                        game,
+                        moves,
+                        depth - 1,
+                        threads_free.clone(),
+                        best_at_depth.clone(),
+                    ) {
+                        sum += all_points.max(mv.quality_rec(
+                            game,
+                            depth - 1,
+                            threads_free.clone(),
+                            best_at_depth.clone(),
+                        ));
                     } else {
                         sum += all_points;
                     }
@@ -431,28 +489,8 @@ impl<'a> Move<'a> {
                 }
             }
             quality = sum / 36 as f64;
-        }
-        game.undo_move(self);
-        quality
-    }
-
-    fn quality_nice(&self, game: &mut Game, depth: u8) -> f64 {
-        let quality;
-        game.do_move(self);
-        if depth == 0 {
-            quality = game.all_points() as f64;
-        } else {
-            let useable_dices = get_useable_dices(ZERO_RAINBOW_DICE_ROLLS.iter(), game);
-            if useable_dices.is_empty() {
-                quality = game.all_points() as f64;
-            } else {
-                let moves = Move::from_dices(game, useable_dices.iter());
-                let len = moves.len() as f64;
-                quality = moves
-                    .iter()
-                    .map(|mv| mv.quality_nice(game, depth - 1) / len)
-                    .fold(0., |acc, value| acc + value)
-            }
+            let mut locked_mutex = best_at_depth.lock().unwrap();
+            locked_mutex[depth as usize - 1] = locked_mutex[depth as usize - 1].max(quality);
         }
         game.undo_move(self);
         quality
@@ -1108,109 +1146,6 @@ pub const ALL_DICE_ROLLS: [DiceRoll; 36] = [
     DiceRoll {
         color: Color::Rainbow,
         number: None,
-    },
-];
-
-const ZERO_RAINBOW_DICE_ROLLS: [DiceRoll; 25] = [
-    DiceRoll {
-        color: Color::Green,
-        number: Some(1),
-    },
-    DiceRoll {
-        color: Color::Green,
-        number: Some(2),
-    },
-    DiceRoll {
-        color: Color::Green,
-        number: Some(3),
-    },
-    DiceRoll {
-        color: Color::Green,
-        number: Some(4),
-    },
-    DiceRoll {
-        color: Color::Green,
-        number: Some(5),
-    },
-    DiceRoll {
-        color: Color::Yellow,
-        number: Some(1),
-    },
-    DiceRoll {
-        color: Color::Yellow,
-        number: Some(2),
-    },
-    DiceRoll {
-        color: Color::Yellow,
-        number: Some(3),
-    },
-    DiceRoll {
-        color: Color::Yellow,
-        number: Some(4),
-    },
-    DiceRoll {
-        color: Color::Yellow,
-        number: Some(5),
-    },
-    DiceRoll {
-        color: Color::Blue,
-        number: Some(1),
-    },
-    DiceRoll {
-        color: Color::Blue,
-        number: Some(2),
-    },
-    DiceRoll {
-        color: Color::Blue,
-        number: Some(3),
-    },
-    DiceRoll {
-        color: Color::Blue,
-        number: Some(4),
-    },
-    DiceRoll {
-        color: Color::Blue,
-        number: Some(5),
-    },
-    DiceRoll {
-        color: Color::Red,
-        number: Some(1),
-    },
-    DiceRoll {
-        color: Color::Red,
-        number: Some(2),
-    },
-    DiceRoll {
-        color: Color::Red,
-        number: Some(3),
-    },
-    DiceRoll {
-        color: Color::Red,
-        number: Some(4),
-    },
-    DiceRoll {
-        color: Color::Red,
-        number: Some(5),
-    },
-    DiceRoll {
-        color: Color::Orange,
-        number: Some(1),
-    },
-    DiceRoll {
-        color: Color::Orange,
-        number: Some(2),
-    },
-    DiceRoll {
-        color: Color::Orange,
-        number: Some(3),
-    },
-    DiceRoll {
-        color: Color::Orange,
-        number: Some(4),
-    },
-    DiceRoll {
-        color: Color::Orange,
-        number: Some(5),
     },
 ];
 

@@ -11,7 +11,7 @@ use crate::{
 mod cli;
 pub mod game;
 
-pub fn play_game(depth: u8) {
+pub fn play_game() {
     'play_game: loop {
         let term = Term::stdout();
         let board_color = get_board_color(&term);
@@ -28,7 +28,7 @@ pub fn play_game(depth: u8) {
             }
             if let Some(action) = menu(&term) {
                 match action {
-                    Action::NextMove => next_move(&mut game, &term, depth),
+                    Action::NextMove => next_move(&mut game, &term),
                     Action::CloseColumns => close_columns(&mut game, &term),
                     Action::CloseColors => close_colors(&mut game, &term),
                     Action::Undo => {
@@ -44,17 +44,17 @@ pub fn play_game(depth: u8) {
     }
 }
 
-pub fn simulate_solo_game(depth: u8) {
+pub fn simulate_solo_game() {
     let mut game = Game::new(&game::Color::Rainbow);
     let mut rng = rand::rng();
     for move_num in 1..=30 {
         print_game(&game);
         println!("move number = {}", move_num);
-        next_random_move(&mut game, depth, &mut rng);
+        next_random_move(&mut game, &mut rng);
     }
 }
 
-pub fn bench_solo_game(depth: u8) {
+pub fn bench_solo_game() {
     let mut rng = rand::rng();
     let mut sum = 0.;
     let mut worst = 100;
@@ -62,7 +62,7 @@ pub fn bench_solo_game(depth: u8) {
     for i in 1..usize::MAX {
         let mut game = Game::new(&game::Color::Rainbow);
         for _ in 0..30 {
-            next_random_move(&mut game, depth, &mut rng);
+            next_random_move(&mut game, &mut rng);
         }
         let all_points = game.all_points();
         sum += all_points as f64;
