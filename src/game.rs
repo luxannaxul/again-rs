@@ -5,8 +5,8 @@ use std::{
 };
 
 const MAX_BLOCK_SIZE: u8 = 6;
-const MAX_DEPTH: u8 = 8;
-const TIMES_DEPTH: f64 = 2. / MAX_DEPTH as f64;
+const MAX_DEPTH: u8 = 5;
+const TIMES_DEPTH: f64 = 0. / MAX_DEPTH as f64;
 
 #[allow(unused)]
 pub mod correct;

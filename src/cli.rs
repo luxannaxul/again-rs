@@ -552,6 +552,7 @@ pub(crate) fn next_move(game: &mut Game, term: &Term) {
     }
 }
 
+// DEBUG
 pub(crate) fn next_random_move(game: &mut Game, rng: &mut ThreadRng) {
     let color0 = rng.next_u32() as usize % 6;
     let color1 = rng.next_u32() as usize % 6;

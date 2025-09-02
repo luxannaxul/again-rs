@@ -44,6 +44,7 @@ pub fn play_game() {
     }
 }
 
+// DEBUG
 pub fn simulate_solo_game() {
     let mut game = Game::new(&game::Color::Rainbow);
     let mut rng = rand::rng();
@@ -54,6 +55,7 @@ pub fn simulate_solo_game() {
     }
 }
 
+// DEBUG
 pub fn bench_solo_game() {
     let mut rng = rand::rng();
     let mut sum = 0.;
